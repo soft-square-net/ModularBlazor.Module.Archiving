@@ -4,7 +4,7 @@
   <!--
     Web: the module's entry assembly and composition root, the one the runtime loads. It holds the IRuntimeModule
     (ArchivingModule.cs), the service registration (Configurations/), and the HTTP endpoints, one file per endpoint
-    (Notes/), mapped by ArchivingRoutes, the module's only ICarterModule (the runtime maps the Carter modules of the
+    (Records/), mapped by ArchivingRoutes, the module's only ICarterModule (the runtime maps the Carter modules of the
     entry assembly only).
     References UseCases and Infrastructure (to register them). Endpoints call use cases through Mediator, never the
     Infrastructure layer.

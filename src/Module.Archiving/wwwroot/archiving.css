@@ -13,3 +13,18 @@
 .mn-body { min-height: 8em; resize: vertical; font: inherit; }
 .mn-row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .mn-pager { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: flex-end; margin-top: 12px; }
+.mn-narrow { min-width: 140px; }
+.mn-card-head { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
+.mn-facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0 0 16px; }
+.mn-facts dt { color: var(--mud-palette-text-secondary); }
+.mn-facts dd { margin: 0; }
+.mn-table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+.mn-table th, .mn-table td { padding: 6px 8px; text-align: start; border-bottom: 1px solid var(--mud-palette-lines-default); vertical-align: middle; }
+.mn-table .mn-row-actions { margin: 0; justify-content: flex-end; }
+.mn-selected { background: var(--mud-palette-action-default-hover); }
+.mn-state { padding: 2px 8px; border-radius: 999px; font-size: .85em; background: var(--mud-palette-action-default-hover); }
+.mn-state-0 { color: var(--mud-palette-success); }
+.mn-state-2 { color: var(--mud-palette-error); }
+.mn-snapshot { margin-top: 8px; }
+.mn-json { max-height: 28em; overflow: auto; padding: 12px; border-radius: var(--mud-default-borderradius, 8px);
+  background: var(--mud-palette-background-gray, rgba(0,0,0,.04)); white-space: pre-wrap; word-break: break-word; font-size: .85em; }

@@ -5,4 +5,4 @@ using soft.square.net.ModularBlazor.Abstractions;
 // tenant), and the page shows its answer. The API is tenant-bound, so sign in to a tenant to use it.
 [assembly: ClientModule(Name = "Archiving", Layout = "default", RoutePrefixes = new[] { "archiving" },
     Dependencies = new[] { "WebApi.Modules.Archiving.Client" }, Styles = new[] { "archiving.css" },
-    NavTitle = "Archiving", NavHref = "archiving", NavOrder = 50)]
+    NavTitle = "Archive", NavHref = "archiving", NavOrder = 50)]

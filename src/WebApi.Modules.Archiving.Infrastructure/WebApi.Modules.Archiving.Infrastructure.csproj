@@ -3,7 +3,8 @@
 
   <!--
     Infrastructure: the tenant DbContext (Data/ArchivingDbContext.cs), the entity mappings (Data/Config) and the
-    migrations, one set per engine (Data/Migrations/<Provider>). References Core only.
+    migrations, one set per engine (Data/Migrations/<Provider>); the use cases' ports over them (the archive store, the
+    Content reader). References Core and UseCases.
     The Module SDK compiles it against WebApi.Data (EF Core, TenantDbContext, repositories), provided by the host, and
     makes it loadable on its own (EnableDynamicLoading), which dotnet-ef needs to add migrations to this project.
     It is not the entry assembly: WebApi.Modules.Archiving.Web is.
@@ -11,6 +12,11 @@
 
   <ItemGroup>
     <ProjectReference Include="..\WebApi.Modules.Archiving.Core\WebApi.Modules.Archiving.Core.csproj" />
+    <ProjectReference Include="..\WebApi.Modules.Archiving.UseCases\WebApi.Modules.Archiving.UseCases.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="soft.square.net.WebApi.Modules.Archiving.IntegrationTests" />
   </ItemGroup>
 
 </Project>
