@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Archiving",
-    "description": "Archiving: notes per tenant (the template's example; replace with the module's own features).",
+    "description": "Archiving: a snapshot of every published post at each live change (Content's event and the public version), searchable by the newsroom.",
     "version": "0.1.0"
   },
   "servers": [
@@ -11,87 +11,47 @@
     }
   ],
   "paths": {
-    "/api/archiving/notes": {
+    "/api/archiving/records": {
       "get": {
         "tags": [
-          "Notes"
+          "Records"
         ],
-        "summary": "One page of notes, newest first.",
-        "operationId": "Archiving_ListNotes",
-        "parameters": [
-          {
-            "name": "page",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "format": "int32",
-              "default": 1
-            }
-          },
-          {
-            "name": "pageSize",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "format": "int32",
-              "default": 20
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotePage"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Notes"
-        ],
-        "operationId": "Archiving_CreateNote",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NewNote"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NoteDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/archiving/notes/search": {
-      "get": {
-        "tags": [
-          "Notes"
-        ],
-        "summary": "Notes whose title or body contains the text (at least 2 characters), ignoring case.",
-        "operationId": "Archiving_SearchNotes",
+        "summary": "Archived posts, the most recently changed first: text in the title, categories, path or public id (Arabic letters normalized), state, publication dates, category.",
+        "operationId": "Archiving_SearchRecords",
         "parameters": [
           {
             "name": "text",
             "in": "query",
-            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/RecordState"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
             "schema": {
               "type": "string"
             }
@@ -121,7 +81,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/NotePage"
+                  "$ref": "#/components/schemas/RecordPage"
                 }
               }
             }
@@ -129,15 +89,57 @@
         }
       }
     },
-    "/api/archiving/notes/{id}": {
+    "/api/archiving/records/{id}": {
       "get": {
         "tags": [
-          "Notes"
+          "Records"
         ],
-        "operationId": "Archiving_GetNote",
+        "summary": "An archived post and its snapshots, newest first (without their texts).",
+        "operationId": "Archiving_GetRecord",
         "parameters": [
           {
             "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/records/{id}/snapshots/{number}": {
+      "get": {
+        "tags": [
+          "Records"
+        ],
+        "summary": "One snapshot: Content's event as it arrived and the public version it kept (JSON).",
+        "operationId": "Archiving_GetSnapshot",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "number",
             "in": "path",
             "required": true,
             "schema": {
@@ -153,21 +155,33 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/NoteDto"
+                  "$ref": "#/components/schemas/SnapshotDetail"
                 }
               }
             }
           }
         }
-      },
-      "put": {
+      }
+    },
+    "/api/archiving/records/{id}/snapshots/{number}/capture": {
+      "post": {
         "tags": [
-          "Notes"
+          "Records"
         ],
-        "operationId": "Archiving_EditNote",
+        "summary": "Read a missing text from Content again: only the latest snapshot of a live post (Content serves only the live version).",
+        "operationId": "Archiving_CaptureSnapshot",
         "parameters": [
           {
             "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "number",
             "in": "path",
             "required": true,
             "schema": {
@@ -177,58 +191,16 @@
             }
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NoteEdit"
-              }
-            }
-          },
-          "required": true
-        },
         "responses": {
           "200": {
             "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/NoteDto"
+                  "$ref": "#/components/schemas/SnapshotDetail"
                 }
               }
             }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "Notes"
-        ],
-        "operationId": "Archiving_DeleteNote",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": "integer",
-              "format": "int32"
-            }
-          },
-          {
-            "name": "version",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "No Content"
           }
         }
       }
@@ -236,100 +208,134 @@
   },
   "components": {
     "schemas": {
-      "NewNote": {
+      "BodyStatus": {
+        "type": "integer"
+      },
+      "RecordDetail": {
         "required": [
-          "title",
-          "body"
+          "record",
+          "snapshots"
         ],
         "type": "object",
         "properties": {
-          "title": {
-            "type": "string"
+          "record": {
+            "$ref": "#/components/schemas/RecordDto"
           },
-          "body": {
-            "type": [
-              "null",
-              "string"
-            ]
+          "snapshots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SnapshotSummary"
+            }
           }
         }
       },
-      "NoteDto": {
+      "RecordDto": {
         "required": [
           "id",
+          "postId",
+          "publicId",
           "title",
-          "body",
-          "createdBy",
-          "createdAt",
-          "updatedAt",
-          "version"
+          "postKind",
+          "pressId",
+          "primaryCategoryId",
+          "categories",
+          "unitPath",
+          "permalink",
+          "languages",
+          "state",
+          "firstPublishedAt",
+          "lastPublishedAt",
+          "changedAt",
+          "snapshots"
         ],
         "type": "object",
         "properties": {
           "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "postId": {
             "type": "integer",
             "format": "int32"
+          },
+          "publicId": {
+            "type": "string"
           },
           "title": {
             "type": "string"
           },
-          "body": {
+          "postKind": {
             "type": "string"
           },
-          "createdBy": {
+          "pressId": {
             "type": "string"
           },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "version": {
-            "type": "integer",
-            "format": "int32"
-          }
-        }
-      },
-      "NoteEdit": {
-        "required": [
-          "version",
-          "title",
-          "body"
-        ],
-        "type": "object",
-        "properties": {
-          "version": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "title": {
+          "primaryCategoryId": {
             "type": "string"
           },
-          "body": {
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unitPath": {
             "type": [
               "null",
               "string"
             ]
+          },
+          "permalink": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "state": {
+            "$ref": "#/components/schemas/RecordState"
+          },
+          "firstPublishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastPublishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "snapshots": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
-      "NotePage": {
+      "RecordPage": {
         "required": [
-          "items",
+          "records",
+          "total",
           "page",
-          "pageSize",
-          "total"
+          "pageSize"
         ],
         "type": "object",
         "properties": {
-          "items": {
+          "records": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/NoteDto"
+              "$ref": "#/components/schemas/RecordDto"
             }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
           },
           "page": {
             "type": "integer",
@@ -338,10 +344,89 @@
           "pageSize": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "RecordState": {
+        "type": "integer"
+      },
+      "SnapshotDetail": {
+        "required": [
+          "recordId",
+          "snapshot",
+          "event",
+          "body",
+          "capturedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "recordId": {
+            "type": "string",
+            "format": "uuid"
           },
-          "total": {
+          "snapshot": {
+            "$ref": "#/components/schemas/SnapshotSummary"
+          },
+          "event": {
+            "type": "string"
+          },
+          "body": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "capturedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "SnapshotSummary": {
+        "required": [
+          "number",
+          "postVersion",
+          "kind",
+          "title",
+          "at",
+          "by",
+          "bodyStatus",
+          "bodyHash"
+        ],
+        "type": "object",
+        "properties": {
+          "number": {
             "type": "integer",
             "format": "int32"
+          },
+          "postVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "by": {
+            "type": "string"
+          },
+          "bodyStatus": {
+            "$ref": "#/components/schemas/BodyStatus"
+          },
+          "bodyHash": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       }
@@ -377,7 +462,7 @@
   ],
   "tags": [
     {
-      "name": "Notes"
+      "name": "Records"
     }
   ]
 }

@@ -2,7 +2,7 @@ using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Data;
-using soft.square.net.WebApi.Modules.Archiving.Core.NoteAggregate;
+using soft.square.net.WebApi.Modules.Archiving.Core.RecordAggregate;
 
 namespace soft.square.net.WebApi.Modules.Archiving.Infrastructure.Data;
 
@@ -21,8 +21,30 @@ public sealed class ArchivingDbContext(DbContextOptions<ArchivingDbContext> opti
 
     protected override bool UsesIntegrationEvents => true;
 
-    public DbSet<Note> Notes => Set<Note>();
+    public DbSet<ArchiveRecord> Records => Set<ArchiveRecord>();
+    public DbSet<ArchiveSnapshot> Snapshots => Set<ArchiveSnapshot>();
 
-    protected override void ConfigureModel(ModelBuilder modelBuilder) =>
+    protected override void ConfigureModel(ModelBuilder modelBuilder)
+    {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
+
+        if (Database.ProviderName == "Oracle.EntityFrameworkCore")
+        {
+            // Oracle maps an unbounded string to NVARCHAR2(2000); a snapshot's event and published document are longer.
+            modelBuilder.Entity<ArchiveSnapshot>().Property(s => s.Event).HasColumnType("NCLOB");
+            modelBuilder.Entity<ArchiveSnapshot>().Property(s => s.Body).HasColumnType("NCLOB");
+        }
+    }
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        base.ConfigureConventions(configurationBuilder);
+        // SQLite (the integration tests) cannot sort or compare DateTimeOffset in SQL; the archive search does. Stored as
+        // a number there, EF's documented workaround. The four real engines are unaffected.
+        if (Database.ProviderName == "Microsoft.EntityFrameworkCore.Sqlite")
+        {
+            configurationBuilder.Properties<DateTimeOffset>().HaveConversion<Microsoft.EntityFrameworkCore.Storage.ValueConversion.DateTimeOffsetToBinaryConverter>();
+            configurationBuilder.Properties<DateTimeOffset?>().HaveConversion<Microsoft.EntityFrameworkCore.Storage.ValueConversion.DateTimeOffsetToBinaryConverter>();
+        }
+    }
 }

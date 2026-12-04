@@ -1,0 +1,301 @@
+@page "/archiving"
+@inherits ArchivingPageBase
+
+@*
+  The archive of the tenant's published posts: a search (GET /api/archiving/records: words, state, category), the
+  records a page at a time, the newest change first. A row opens the record with its snapshots, newest first
+  (GET /records/{id}); a snapshot opens with the event Content sent and the public version kept with it
+  (GET /records/{id}/snapshots/{n}). The latest snapshot of a live post whose text could not be read when it was taken
+  can be captured again (POST .../capture, archiving.manage). Reading needs archiving.view.
+*@
+
+<PageHeader Title="@L["Archive"]" />
+
+<div class="mud-container mn-page">
+  <header class="mn-header">
+    <div>
+      <p class="mud-typography mud-typography-body1 mn-muted">
+        @L["Every version of your organisation's posts that readers saw, kept as it was published. Reading needs archiving.view."]
+      </p>
+    </div>
+    <form class="mn-actions" @onsubmit="SearchAsync" @onsubmit:preventDefault>
+      <div class="mud-input-control mn-inline">
+        <label class="mud-input-label" for="mn-search">@L["Search"]</label>
+        <div class="mud-input-wrapper mud-input-wrapper--dense">
+          <input id="mn-search" type="search" class="mud-input-slot" @bind="_search" placeholder="@L["title, category or link"]" />
+        </div>
+      </div>
+      <div class="mud-input-control mn-inline mn-narrow">
+        <label class="mud-input-label" for="mn-state">@L["State"]</label>
+        <div class="mud-input-wrapper mud-input-wrapper--dense">
+          <select id="mn-state" class="mud-input-slot" @bind="_state">
+            <option value="">@L["Any"]</option>
+            <option value="0">@StateText(0)</option>
+            <option value="1">@StateText(1)</option>
+            <option value="2">@StateText(2)</option>
+          </select>
+        </div>
+      </div>
+      <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Search"]</button>
+      @if (_filtered)
+      {
+        <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="ClearAsync" disabled="@Busy">@L["Clear"]</button>
+      }
+    </form>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 mn-error" role="alert">@Error</p>
+  }
+
+  @if (_record is { } detail)
+  {
+    var record = detail.Record;
+    <section class="mud-paper mud-elevation-2 mn-card" aria-labelledby="mn-record-title">
+      <div class="mn-card-head">
+        <h2 id="mn-record-title" class="mud-typography mud-typography-h6">@record.Title</h2>
+        <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-small" @onclick="CloseRecord">@L["Close"]</button>
+      </div>
+      <dl class="mn-facts">
+        <dt>@L["State"]</dt><dd><span class="mn-state mn-state-@record.State">@StateText(record.State)</span></dd>
+        <dt>@L["Post"]</dt><dd>#@record.PostId · <code>@record.PublicId</code></dd>
+        <dt>@L["Link"]</dt><dd><code>@(record.Permalink ?? "—")</code></dd>
+        <dt>@L["First published"]</dt><dd>@When(record.FirstPublishedAt)</dd>
+        <dt>@L["Last published"]</dt><dd>@When(record.LastPublishedAt)</dd>
+        <dt>@L["Categories"]</dt><dd>@string.Join("، ", record.Categories)</dd>
+        <dt>@L["Languages"]</dt><dd>@string.Join(" ", record.Languages)</dd>
+      </dl>
+
+      <h3 class="mud-typography mud-typography-subtitle1">@L["Snapshots"]</h3>
+      <table class="mn-table">
+        <thead>
+          <tr><th>#</th><th>@L["Change"]</th><th>@L["Title"]</th><th>@L["Date"]</th><th>@L["By"]</th><th>@L["Text"]</th><th></th></tr>
+        </thead>
+        <tbody>
+          @foreach (var s in detail.Snapshots)
+          {
+            var number = s.Number;
+            <tr class="@(_snapshot?.Snapshot.Number == number ? "mn-selected" : null)">
+              <td>@number</td>
+              <td>@KindText(s.Kind)</td>
+              <td>@s.Title</td>
+              <td>@When(s.At)</td>
+              <td>@s.By</td>
+              <td>@BodyText(s.BodyStatus)</td>
+              <td class="mn-row-actions">
+                <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => OpenSnapshotAsync(number)" disabled="@Busy">@L["Open"]</button>
+                @if (CanCapture(record, s, detail))
+                {
+                  <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="() => CaptureAsync(number)" disabled="@Busy"
+                          title="@L["Read the public version from Content again and keep it with this snapshot."]">@L["Capture text"]</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+
+      @if (_snapshot is { } snap)
+      {
+        <section class="mn-snapshot" aria-label="@L["Snapshot {0}", snap.Snapshot.Number]">
+          <h3 class="mud-typography mud-typography-subtitle1">@L["Snapshot {0}", snap.Snapshot.Number] · @KindText(snap.Snapshot.Kind) · @When(snap.Snapshot.At)</h3>
+          @if (snap.Body is { Length: > 0 } body)
+          {
+            <p class="mud-typography mud-typography-body2 mn-muted">
+              @L["The public version as readers got it, kept {0}.", When(snap.CapturedAt)]
+              @if (snap.Snapshot.BodyHash is { } hash)
+              {
+                <span> SHA-256 <code>@hash[..12]…</code></span>
+              }
+            </p>
+            <pre class="mn-json" dir="auto">@Pretty(body)</pre>
+          }
+          else
+          {
+            <p class="mud-typography mud-typography-body2 mn-muted">@BodyText(snap.Snapshot.BodyStatus)</p>
+          }
+          <details>
+            <summary>@L["What Content sent"]</summary>
+            <pre class="mn-json" dir="ltr">@Pretty(snap.Event)</pre>
+          </details>
+        </section>
+      }
+    </section>
+  }
+
+  <section class="mud-paper mud-elevation-1 mn-card">
+    @if (_filtered)
+    {
+      <p class="mud-typography mud-typography-body2 mn-muted">@L["Search results."]</p>
+    }
+    <MudTailDataTable @ref="_table" Columns="Columns" OnRowClick="OpenRecordAsync" EmptyText="@L["Nothing archived here yet."]" />
+    <div class="mn-pager">
+      <span class="mud-typography mud-typography-body2 mn-muted">@PagerText</span>
+      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="() => GoToAsync(_page - 1)" disabled="@(Busy || _page <= 1)">@L["Previous"]</button>
+      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="() => GoToAsync(_page + 1)" disabled="@(Busy || _page >= LastPage)">@L["Next"]</button>
+    </div>
+  </section>
+</div>
+
+@code {
+  private const int PageSize = 20;
+
+  private IReadOnlyList<object> Columns =>
+  [
+    new { key = "title", title = L["Title"].Value },
+    new { key = "state", title = L["State"].Value, width = "130px" },
+    new { key = "published", title = L["Last published"].Value, width = "170px" },
+    new { key = "snapshots", title = L["Snapshots"].Value, type = "number", width = "110px" },
+    new { key = "link", title = L["Link"].Value },
+  ];
+
+  private MudTailDataTable? _table;
+  private int _page = 1;
+  private int _total;
+  private string _search = "";
+  private string _state = "";
+  private string? _text;     // the search the table shows
+  private int? _stateShown;  // the state filter the table shows
+  private RecordDetail? _record;
+  private SnapshotDetail? _snapshot;
+
+  private bool _filtered => _text is not null || _stateShown is not null;
+  private int LastPage => Math.Max(1, (_total + PageSize - 1) / PageSize);
+  private string PagerText => _total == 0 ? "" : L["Page {0} of {1} ({2} posts)", _page, LastPage, _total];
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender) await LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    await RunAsync(async () =>
+    {
+      var result = await Api.SearchRecordsAsync(text: _text, state: _stateShown, page: _page, pageSize: PageSize);
+      _total = result.Total;
+      if (_table is not null) await _table.SetDataAsync(result.Records.Select(ToRow).ToList());
+    });
+  }
+
+  private object ToRow(RecordDto r) => new
+  {
+    id = r.Id.ToString(),
+    title = r.Title,
+    state = StateText(r.State),
+    published = When(r.LastPublishedAt),
+    snapshots = r.Snapshots.ToString(),
+    link = r.Permalink ?? "",
+  };
+
+  private async Task GoToAsync(int page)
+  {
+    _page = Math.Clamp(page, 1, LastPage);
+    await LoadAsync();
+  }
+
+  private async Task SearchAsync()
+  {
+    var text = _search.Trim();
+    if (text.Length == 1)
+    {
+      await MudTail.ToastAsync(L["Type at least 2 characters to search."], "warning");
+      return;
+    }
+    _text = text.Length == 0 ? null : text;
+    _stateShown = int.TryParse(_state, out var state) ? state : null;
+    _page = 1;
+    await LoadAsync();
+  }
+
+  private async Task ClearAsync()
+  {
+    _search = _state = "";
+    _text = null;
+    _stateShown = null;
+    _page = 1;
+    await LoadAsync();
+  }
+
+  private async Task OpenRecordAsync(string id)
+  {
+    if (!Guid.TryParse(id, out var recordId)) return;
+    await RunAsync(async () =>
+    {
+      _record = await Api.GetRecordAsync(recordId);
+      _snapshot = null;
+    });
+  }
+
+  private void CloseRecord()
+  {
+    _record = null;
+    _snapshot = null;
+  }
+
+  private async Task OpenSnapshotAsync(int number)
+  {
+    if (_record is null) return;
+    var id = _record.Record.Id;
+    await RunAsync(async () => _snapshot = await Api.GetSnapshotAsync(id, number));
+  }
+
+  private async Task CaptureAsync(int number)
+  {
+    if (_record is null) return;
+    var id = _record.Record.Id;
+    await RunAsync(async () =>
+    {
+      _snapshot = await Api.CaptureSnapshotAsync(id, number);
+      _record = await Api.GetRecordAsync(id);
+      await MudTail.ToastAsync(L["The public version is kept with snapshot {0}.", number], "success");
+    });
+  }
+
+  /// <summary>Only the latest snapshot of a live post, while its text is missing: what the API accepts.</summary>
+  private static bool CanCapture(RecordDto record, SnapshotSummary s, RecordDetail detail) =>
+    record.State == 0 && s.BodyStatus == 1 && s.Number == detail.Snapshots.Max(x => x.Number);
+
+  private string StateText(int state) => state switch
+  {
+    0 => L["Published"],
+    1 => L["Unpublished"],
+    2 => L["Taken down"],
+    _ => state.ToString(),
+  };
+
+  private string KindText(string kind) => kind switch
+  {
+    "published" => L["Published"],
+    "republished" => L["Republished"],
+    "translations" => L["Translations changed"],
+    "filing" => L["Filing changed"],
+    "unpublished" => L["Unpublished"],
+    "takedown" => L["Taken down"],
+    _ => kind,
+  };
+
+  private string BodyText(int status) => status switch
+  {
+    0 => L["Kept"],
+    1 => L["Not read yet"],
+    _ => L["None (the post came down)"],
+  };
+
+  private static string Pretty(string json)
+  {
+    try
+    {
+      using var doc = System.Text.Json.JsonDocument.Parse(json);
+      return System.Text.Json.JsonSerializer.Serialize(doc.RootElement, PrettyJson);
+    }
+    catch (System.Text.Json.JsonException) { return json; }
+  }
+
+  private static readonly System.Text.Json.JsonSerializerOptions PrettyJson = new()
+  {
+    WriteIndented = true,
+    Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping, // Arabic as itself, not \u escapes
+  };
+}

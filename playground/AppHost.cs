@@ -75,7 +75,7 @@ var webApi = builder.AddProject<Projects.WebApi>("webapi", launchProfileName: nu
     .WithEnvironment("Access__DevGrants__0__Permissions__0", "archiving.*")
     .WithEnvironment("Access__DevGrants__1__Tenant", "acme")
     .WithEnvironment("Access__DevGrants__1__Email", "editor@modular.local")
-    .WithEnvironment("Access__DevGrants__1__Permissions__0", "archiving.read")
+    .WithEnvironment("Access__DevGrants__1__Permissions__0", "archiving.view")
     .WaitFor(identity)
     .WithHttpHealthCheck("/health");
 if (mode == "dev")

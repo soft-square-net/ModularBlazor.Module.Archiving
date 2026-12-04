@@ -1,25 +1,20 @@
 using Carter;
-using Notes = soft.square.net.WebApi.Modules.Archiving.Web.Notes;
+using Records = soft.square.net.WebApi.Modules.Archiving.Web.Records;
 
 namespace soft.square.net.WebApi.Modules.Archiving.Web;
 
 /// <summary>
 /// The module's route table, and its only Carter module (the runtime maps the Carter modules of the entry assembly,
-/// under <c>/api/archiving</c>). Every endpoint is listed here once, in the order of the OpenAPI document. A new
-/// endpoint: add its file under the resource folder, then one line here.
+/// under <c>/api/archiving</c>). Every endpoint is listed here once, in the order of the OpenAPI document.
 /// </summary>
 public sealed class ArchivingRoutes : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        // Problem details for domain rules and lost races, on the module's own group (module code, unloads with it).
-        var notes = app.MapGroup("/notes").WithTags("Notes").AddEndpointFilter<ArchivingProblemsFilter>();
-
-        Notes.List.Map(notes);
-        Notes.Search.Map(notes);
-        Notes.GetById.Map(notes);
-        Notes.Create.Map(notes);
-        Notes.Edit.Map(notes);
-        Notes.Delete.Map(notes);
+        var records = app.MapGroup("/records").WithTags("Records").AddEndpointFilter<ArchivingProblemsFilter>();
+        Records.Search.Map(records);
+        Records.GetById.Map(records);
+        Records.GetSnapshot.Map(records);
+        Records.Capture.Map(records);
     }
 }

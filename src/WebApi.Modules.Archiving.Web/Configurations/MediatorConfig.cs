@@ -1,6 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using soft.square.net.WebApi.Modules.Archiving.UseCases.Behaviors;
-using soft.square.net.WebApi.Modules.Archiving.UseCases.Notes.Create;
+using soft.square.net.WebApi.Modules.Archiving.UseCases.Records;
 
 namespace soft.square.net.WebApi.Modules.Archiving.Web.Configurations;
 
@@ -22,7 +22,7 @@ public static class MediatorConfig
             // platform's TenantDbContext (IDomainEventHandler, in the same save), not by the mediator.
             options.Assemblies =
             [
-                typeof(CreateNoteCommand)   // UseCases
+                typeof(SearchRecordsQuery)   // UseCases
             ];
 
             // Order matters: the first runs outermost.

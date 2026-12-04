@@ -1,43 +1,26 @@
-using System.Globalization;
-using soft.square.net.WebApi.Contracts.Live;
-
 namespace soft.square.net.WebApi.Modules.Archiving.UseCases;
 
 /// <summary>
-/// The module's integration events and live topics, in one place.
-/// <list type="bullet">
-/// <item>Event types are <c>&lt;module&gt;.&lt;event&gt;.v&lt;n&gt;</c>. Never change a published version's data: add a
-/// <c>v2</c> next to it.</item>
-/// <item>Other modules subscribe with their own copy of the data record; nothing here is shared with them.</item>
-/// <item>The patterns this module subscribes to are listed twice: in the manifest (<see cref="Subscriptions"/>, read by
-/// the host at install to bind the module's queue) and in <c>ServiceConfigs</c> (the handlers).</item>
-/// <item>Live topics are <c>archiving:&lt;kind&gt;:&lt;key&gt;</c>; the manifest declares each kind with the
-/// permission a subscriber needs (<see cref="LiveTopicKinds"/>).</item>
-/// </list>
+/// The integration events the archive handles: Content's events about the live version of a post. Each is listed in
+/// the manifest (<see cref="Subscriptions"/>, so the host binds the module's queue at install) and in
+/// <c>ServiceConfigs</c> (the handler). The data records below are the archive's own copies of Content's: only the
+/// fields it reads, so Content can add fields freely.
 /// </summary>
 public static class ArchivingEvents
 {
-    /// <summary>Published when a note is edited, in the same save as the change (see <c>EditNoteHandler</c>).</summary>
-    public const string NoteEdited = "archiving.note-edited.v1";
+    public const string PostPublished = "content.post-published.v1";
+    public const string PostUpdated = "content.post-updated.v1";
+    public const string PostUnpublished = "content.post-unpublished.v1";
 
-    /// <summary>Every note event of this module ('*' matches inside one word).</summary>
-    public const string AnyNoteEvent = "archiving.note-*.v1";
-
-    /// <summary>The patterns of the events this module handles (the manifest's <c>Subscriptions</c>).</summary>
-    public static IReadOnlyList<string> Subscriptions { get; } = [AnyNoteEvent];
-
-    /// <summary>What an event is about: <c>note:{id}</c>.</summary>
-    public static string NoteSubject(int id) => $"note:{id.ToString(CultureInfo.InvariantCulture)}";
-
-    /// <summary>The live topic kind of one note: <c>archiving:note:{id}</c>.</summary>
-    public const string NoteTopicKind = "note";
-
-    /// <summary>The live topic kinds this module offers, with the permission a subscriber needs (the manifest's <c>LiveTopics</c>).</summary>
-    public static IReadOnlyList<LiveTopic> LiveTopicKinds { get; } = [new(NoteTopicKind, ArchivingPermissions.Read)];
-
-    /// <summary>The live topic of one note; a browser subscribes to the same text through <c>ILiveChannel</c>.</summary>
-    public static string NoteTopic(int id) => LiveTopics.Of("archiving", NoteTopicKind, id.ToString(CultureInfo.InvariantCulture));
+    public static IReadOnlyList<string> Subscriptions { get; } = [PostPublished, PostUpdated, PostUnpublished];
 }
 
-/// <summary>The data of <see cref="ArchivingEvents.NoteEdited"/>.</summary>
-public sealed record NoteEdited(int Id, int Version, string Title);
+/// <summary>The archive's copy of Content's <c>PostPublication</c> (published and updated).</summary>
+public sealed record PostPublicationData(int PostId, string PublicId, int Version, string Change, string PostKind, string Title,
+    string PressId, string PrimaryCategoryId, IReadOnlyList<string>? Categories, Guid? UnitId, string? UnitPath, string PublicPath,
+    string? Permalink, IReadOnlyList<string>? Languages, DateTimeOffset PublishedAt, DateTimeOffset UpdatedAt, string By);
+
+/// <summary>The archive's copy of Content's <c>PostUnpublished</c>.</summary>
+public sealed record PostUnpublishedData(int PostId, string PublicId, int Version, string Reason, string PostKind, string PressId,
+    string PrimaryCategoryId, IReadOnlyList<string>? Categories, Guid? UnitId, string? UnitPath, string PublicPath, string? Permalink,
+    IReadOnlyList<string>? Languages, DateTimeOffset At, string By);
