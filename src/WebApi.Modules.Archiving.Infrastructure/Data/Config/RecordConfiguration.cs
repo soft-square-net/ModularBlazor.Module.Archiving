@@ -19,6 +19,8 @@ public sealed class RecordConfiguration : IEntityTypeConfiguration<ArchiveRecord
         record.Property(r => r.UnitPath).HasMaxLength(ArchiveRecord.PathLength);
         record.Property(r => r.Permalink).HasMaxLength(ArchiveRecord.PathLength);
         record.Property(r => r.Languages).HasMaxLength(ArchiveRecord.KeyLength);
+        record.Property(r => r.Texts).HasMaxLength(ArchiveRecord.SearchLength);
+        record.Property(r => r.Addresses).HasMaxLength(ArchiveRecord.ListLength);
         record.Property(r => r.SearchKey).HasMaxLength(ArchiveRecord.SearchLength);
         record.Property(r => r.State).HasConversion<string>().HasMaxLength(DataSchemaConstants.EnumLength);
         // One record per post; a second delivery racing the first collides here and is retried.

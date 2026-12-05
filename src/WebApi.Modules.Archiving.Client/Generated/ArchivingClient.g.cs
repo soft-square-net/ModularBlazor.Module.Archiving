@@ -663,6 +663,14 @@ namespace soft.square.net.WebApi.Modules.Archiving.Client
         [System.Text.Json.Serialization.JsonPropertyName("snapshots")]
         public int Snapshots { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("headlines")]
+        [System.ComponentModel.DataAnnotations.Required]
+        public System.Collections.Generic.IDictionary<string, string> Headlines { get; set; } = new System.Collections.Generic.Dictionary<string, string>();
+
+        [System.Text.Json.Serialization.JsonPropertyName("addresses")]
+        [System.ComponentModel.DataAnnotations.Required]
+        public System.Collections.Generic.IReadOnlyList<string> Addresses { get; set; } = new System.Collections.Generic.List<string>();
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]

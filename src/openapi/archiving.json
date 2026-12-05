@@ -246,7 +246,9 @@
           "firstPublishedAt",
           "lastPublishedAt",
           "changedAt",
-          "snapshots"
+          "snapshots",
+          "headlines",
+          "addresses"
         ],
         "type": "object",
         "properties": {
@@ -315,6 +317,18 @@
           "snapshots": {
             "type": "integer",
             "format": "int32"
+          },
+          "headlines": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "addresses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },

@@ -72,6 +72,7 @@ public sealed class CaptureSnapshotHandler(IArchiveStore store, IContentReader c
         var body = await content.ReadPublishedAsync(record.PublicId, ct);
         if (string.IsNullOrWhiteSpace(body)) return Result<SnapshotDetail>.Error(new ErrorList(["Content could not be read; try again later."]));
         snapshot.Capture(body, clock.GetUtcNow());
+        record.Indexed(PublicVersion.Read(body));
         await store.SaveAsync(ct);
         return Snapshots.Detail(snapshot);
     }

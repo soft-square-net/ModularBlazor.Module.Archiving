@@ -54,13 +54,28 @@
     var record = detail.Record;
     <section class="mud-paper mud-elevation-2 mn-card" aria-labelledby="mn-record-title">
       <div class="mn-card-head">
-        <h2 id="mn-record-title" class="mud-typography mud-typography-h6">@record.Title</h2>
+        <h2 id="mn-record-title" class="mud-typography mud-typography-h6">@Headline(record)</h2>
         <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-small" @onclick="CloseRecord">@L["Close"]</button>
       </div>
       <dl class="mn-facts">
         <dt>@L["State"]</dt><dd><span class="mn-state mn-state-@record.State">@StateText(record.State)</span></dd>
         <dt>@L["Post"]</dt><dd>#@record.PostId · <code>@record.PublicId</code></dd>
-        <dt>@L["Link"]</dt><dd><code>@(record.Permalink ?? "—")</code></dd>
+        <dt>@L["Working title"]</dt><dd>@record.Title</dd>
+        @foreach (var (language, headline) in record.Headlines)
+        {
+          <dt>@L["Headline ({0})", language]</dt><dd dir="auto">@headline</dd>
+        }
+        <dt>@L["Links"]</dt>
+        <dd>
+          @if (record.Addresses.Count == 0)
+          {
+            <code>@(record.Permalink ?? "—")</code>
+          }
+          @foreach (var address in record.Addresses)
+          {
+            <div><code dir="ltr">@address</code></div>
+          }
+        </dd>
         <dt>@L["First published"]</dt><dd>@When(record.FirstPublishedAt)</dd>
         <dt>@L["Last published"]</dt><dd>@When(record.LastPublishedAt)</dd>
         <dt>@L["Categories"]</dt><dd>@string.Join("، ", record.Categories)</dd>
@@ -182,11 +197,11 @@
   private object ToRow(RecordDto r) => new
   {
     id = r.Id.ToString(),
-    title = r.Title,
+    title = Headline(r),
     state = StateText(r.State),
     published = When(r.LastPublishedAt),
     snapshots = r.Snapshots.ToString(),
-    link = r.Permalink ?? "",
+    link = Address(r),
   };
 
   private async Task GoToAsync(int page)
@@ -256,6 +271,18 @@
   /// <summary>Only the latest snapshot of a live post, while its text is missing: what the API accepts.</summary>
   private static bool CanCapture(RecordDto record, SnapshotSummary s, RecordDetail detail) =>
     record.State == 0 && s.BodyStatus == 1 && s.Number == detail.Snapshots.Max(x => x.Number);
+
+  /// <summary>The page's language: the UI culture's (ar by default).</summary>
+  private static string Language => System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+
+  /// <summary>The headline in the page's language, else in the post's first language, else the working title.</summary>
+  private static string Headline(RecordDto r) =>
+    r.Headlines.TryGetValue(Language, out var headline) ? headline : r.Headlines.Values.FirstOrDefault() ?? r.Title;
+
+  /// <summary>The site path in the page's language (<c>/ar/...</c>), else the first one, else the permalink.</summary>
+  private static string Address(RecordDto r) =>
+    r.Addresses.FirstOrDefault(a => a.StartsWith($"/{Language}/", StringComparison.OrdinalIgnoreCase))
+    ?? r.Addresses.FirstOrDefault() ?? r.Permalink ?? "";
 
   private string StateText(int state) => state switch
   {

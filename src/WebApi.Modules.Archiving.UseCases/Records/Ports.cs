@@ -32,6 +32,10 @@ public interface IArchiveStore
 /// <summary>Reads the public version of a post from Content (through the gateway), as readers get it.</summary>
 public interface IContentReader
 {
-    /// <summary>The public version's JSON; null when it is gone, Content is not configured or cannot be reached.</summary>
+    /// <summary>
+    /// The public version in every language it is published in, as JSON keyed by language, the post's own first
+    /// (<c>{"en": {...}, "ar": {...}}</c>, read by <see cref="Core.RecordAggregate.PublicVersion"/>); null when it is gone,
+    /// Content is not configured or cannot be reached.
+    /// </summary>
     Task<string?> ReadPublishedAsync(string publicId, CancellationToken ct);
 }

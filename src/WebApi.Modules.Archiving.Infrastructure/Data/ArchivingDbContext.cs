@@ -33,6 +33,15 @@ public sealed class ArchivingDbContext(DbContextOptions<ArchivingDbContext> opti
             // Oracle maps an unbounded string to NVARCHAR2(2000); a snapshot's event and published document are longer.
             modelBuilder.Entity<ArchiveSnapshot>().Property(s => s.Event).HasColumnType("NCLOB");
             modelBuilder.Entity<ArchiveSnapshot>().Property(s => s.Body).HasColumnType("NCLOB");
+
+            // Oracle stores '' as NULL, and these may be empty (a post without categories or a summary, an event without a
+            // user): the columns take NULL there, and the entities read NULL back as "" through nullable backing fields.
+            foreach (var name in new[] { nameof(ArchiveRecord.Title), nameof(ArchiveRecord.PostKind), nameof(ArchiveRecord.PressId),
+                         nameof(ArchiveRecord.PrimaryCategoryId), nameof(ArchiveRecord.Categories), nameof(ArchiveRecord.Languages),
+                         nameof(ArchiveRecord.Texts), nameof(ArchiveRecord.Addresses), nameof(ArchiveRecord.SearchKey) })
+                modelBuilder.Entity<ArchiveRecord>().Property(name).IsRequired(false);
+            modelBuilder.Entity<ArchiveSnapshot>().Property(s => s.Title).IsRequired(false);
+            modelBuilder.Entity<ArchiveSnapshot>().Property(s => s.By).IsRequired(false);
         }
     }
 

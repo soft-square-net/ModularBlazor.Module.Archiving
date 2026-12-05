@@ -29,7 +29,11 @@ public sealed class ContentPostHandler(IArchiveStore store, IContentReader conte
                 if (!record.Published(live, now)) { Skipped(envelope, data.PostId, data.Version, record); return; }
                 var snapshot = ArchiveSnapshot.Take(record, Kind(data.Change), record.Title, data.By, data.UpdatedAt, envelope.Data.GetRawText());
                 var body = await ReadAsync(data.PublicId, ct);
-                if (!string.IsNullOrWhiteSpace(body)) snapshot.Capture(body, now);
+                if (!string.IsNullOrWhiteSpace(body))
+                {
+                    snapshot.Capture(body, now);
+                    record.Indexed(PublicVersion.Read(body)); // every language's headline, so the Arabic one is found too
+                }
                 Stage(record, isNew, snapshot);
                 break;
             }

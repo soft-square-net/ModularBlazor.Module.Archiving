@@ -32,17 +32,32 @@ public sealed class ArchiveRecord : AggregateRoot<Guid>, ITenantOwned
     /// <summary>Content's post id in the tenant.</summary>
     public int PostId { get; private set; }
     public string PublicId { get; private set; } = "";
-    public string Title { get; private set; } = "";
-    public string PostKind { get; private set; } = "";
-    public string PressId { get; private set; } = "";
-    public string PrimaryCategoryId { get; private set; } = "";
+    private string? _title = ""; // Oracle stores "" as NULL: read back as ""
+    public string Title { get => _title ?? ""; private set => _title = value; }
+    private string? _postKind = ""; // Oracle stores "" as NULL: read back as ""
+    public string PostKind { get => _postKind ?? ""; private set => _postKind = value; }
+    private string? _pressId = ""; // Oracle stores "" as NULL: read back as ""
+    public string PressId { get => _pressId ?? ""; private set => _pressId = value; }
+    private string? _primaryCategoryId = ""; // Oracle stores "" as NULL: read back as ""
+    public string PrimaryCategoryId { get => _primaryCategoryId ?? ""; private set => _primaryCategoryId = value; }
     /// <summary>The categories, primary first, separated by spaces (ids have none).</summary>
-    public string Categories { get; private set; } = "";
+    private string? _categories = ""; // Oracle stores "" as NULL: read back as ""
+    public string Categories { get => _categories ?? ""; private set => _categories = value; }
     public string? UnitPath { get; private set; }
     /// <summary>The canonical path it had last (kept after a takedown: it is what answers "gone").</summary>
     public string? Permalink { get; private set; }
-    /// <summary>Translations, space separated.</summary>
-    public string Languages { get; private set; } = "";
+    /// <summary>Its languages, space separated: its own and its translations.</summary>
+    private string? _languages = ""; // Oracle stores "" as NULL: read back as ""
+    public string Languages { get => _languages ?? ""; private set => _languages = value; }
+    /// <summary>
+    /// Each language's headline and summary from the public version last kept, one line per language:
+    /// <c>language TAB headline TAB summary</c> (<see cref="Headlines"/>). Searched with the rest.
+    /// </summary>
+    private string? _texts = ""; // Oracle stores "" as NULL: read back as ""
+    public string Texts { get => _texts ?? ""; private set => _texts = value; }
+    /// <summary>Its site path in each language (<c>/ar/news/...</c>), space separated, from the public version last kept.</summary>
+    private string? _addresses = ""; // Oracle stores "" as NULL: read back as ""
+    public string Addresses { get => _addresses ?? ""; private set => _addresses = value; }
     public RecordState State { get; private set; }
     public DateTimeOffset FirstPublishedAt { get; private set; }
     public DateTimeOffset LastPublishedAt { get; private set; }
@@ -51,8 +66,9 @@ public sealed class ArchiveRecord : AggregateRoot<Guid>, ITenantOwned
     /// <summary>The post's version in the last event applied.</summary>
     public int PostVersion { get; private set; }
     public int Snapshots { get; private set; }
-    /// <summary>Title, categories and path, normalized for search (<see cref="SearchText"/>).</summary>
-    public string SearchKey { get; private set; } = "";
+    /// <summary>Title, each language's headline and summary, categories and paths, normalized for search (<see cref="SearchText"/>).</summary>
+    private string? _searchKey = ""; // Oracle stores "" as NULL: read back as ""
+    public string SearchKey { get => _searchKey ?? ""; private set => _searchKey = value; }
 
     /// <summary>What Content said about the live version (published, or a later change of it).</summary>
     public sealed record Live(int PostId, string PublicId, int Version, string Title, string PostKind, string PressId, string PrimaryCategoryId,
@@ -94,6 +110,34 @@ public sealed class ArchiveRecord : AggregateRoot<Guid>, ITenantOwned
         return true;
     }
 
+    /// <summary>
+    /// Takes in what a kept public version says (<see cref="PublicVersion"/>): every language's headline and summary, so
+    /// the post is found by its Arabic headline as well as by its working title, its languages and its addresses.
+    /// A version that says nothing changes nothing.
+    /// </summary>
+    public void Indexed(PublicVersion version)
+    {
+        if (version.IsEmpty) return;
+        if (version.Languages.Count > 0) Languages = Clip(string.Join(' ', version.Languages), KeyLength);
+        if (version.Texts.Count > 0)
+            Texts = Clip(string.Join('\n', version.Texts.Select(t => $"{Line(t.Language)}\t{Line(t.Headline)}\t{Line(t.Summary)}")), SearchLength);
+        if (version.Addresses.Count > 0) Addresses = Clip(string.Join(' ', version.Addresses), ListLength);
+        Rekey();
+    }
+
+    /// <summary>Each language's headline (<see cref="Texts"/>), by language.</summary>
+    public IReadOnlyDictionary<string, string> Headlines() =>
+        Texts.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line.Split('\t'))
+            .Where(parts => parts.Length >= 2 && parts[1].Length > 0)
+            .GroupBy(parts => parts[0])
+            .ToDictionary(g => g.Key, g => g.First()[1]);
+
+    private void Rekey() =>
+        SearchKey = Clip(SearchText.Normalize($"{Title} {Texts.Replace('\t', ' ')} {Categories} {Permalink} {Addresses} {PublicId}"), SearchLength);
+
+    private static string Line(string? text) => (text ?? "").Replace('\t', ' ').Replace('\n', ' ').Replace('\r', ' ').Trim();
+
     private bool Newer(int version) => Snapshots == 0 || version > PostVersion;
 
     private void File(string postKind, string pressId, string primaryCategoryId, IReadOnlyList<string> categories, string? unitPath,
@@ -105,8 +149,11 @@ public sealed class ArchiveRecord : AggregateRoot<Guid>, ITenantOwned
         Categories = Clip(string.Join(' ', categories), ListLength);
         UnitPath = unitPath is null ? null : Clip(unitPath, PathLength);
         Permalink = permalink is null ? null : Clip(permalink, PathLength);
-        Languages = Clip(string.Join(' ', languages), KeyLength);
-        SearchKey = Clip(SearchText.Normalize($"{Title} {Categories} {Permalink} {PublicId}"), SearchLength);
+        // Content's events name the translations only; the post's own language comes from its public version (Indexed),
+        // so what is known is kept.
+        Languages = Clip(string.Join(' ', Languages.Split(' ', StringSplitOptions.RemoveEmptyEntries).Concat(languages)
+            .Distinct(StringComparer.OrdinalIgnoreCase)), KeyLength);
+        Rekey();
     }
 
     private void Recorded(int version, DateTimeOffset now)

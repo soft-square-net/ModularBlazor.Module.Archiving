@@ -120,4 +120,30 @@ public class ContentPostHandlerTests
         await _store.Received(1).SearchAsync(Arg.Is<RecordFilter>(f => f.Text == "الاسكندريه" && f.State == RecordState.Live && f.Skip == 50 && f.Take == 50),
             Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task EveryLanguagesHeadlineIsSearchable()
+    {
+        _content.ReadPublishedAsync("p-42", Arg.Any<CancellationToken>()).Returns(Core.PublicVersionRules.Body);
+
+        await Handler.HandleAsync(Envelope(ArchivingEvents.PostPublished, Publication(1, title: "Penalties decide the derby")), Ct);
+
+        var record = _records.ShouldHaveSingleItem();
+        record.SearchKey.ShouldContain(SearchText.Normalize("ركلات الترجيح"));
+        record.Headlines()["ar"].ShouldBe("ركلات الترجيح تحسم الديربي");
+        record.Languages.ShouldBe("en ar");
+        _snapshots.ShouldHaveSingleItem().Body.ShouldBe(Core.PublicVersionRules.Body);
+    }
+
+    [Fact]
+    public async Task ACapturedTextIndexesTheRecordToo()
+    {
+        await Handler.HandleAsync(Envelope(ArchivingEvents.PostPublished, Publication(1)), Ct);
+        var record = _records.Single();
+        _content.ReadPublishedAsync("p-42", Arg.Any<CancellationToken>()).Returns(Core.PublicVersionRules.Body);
+
+        await new CaptureSnapshotHandler(_store, _content, _clock).Handle(new CaptureSnapshotCommand(record.Id, 1), Ct);
+
+        record.SearchKey.ShouldContain(SearchText.Normalize("ركلات الترجيح"));
+    }
 }
