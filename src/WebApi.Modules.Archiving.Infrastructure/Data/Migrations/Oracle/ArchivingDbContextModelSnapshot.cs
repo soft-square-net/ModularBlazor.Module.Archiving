@@ -91,8 +91,11 @@ namespace soft.square.net.WebApi.Modules.Archiving.Infrastructure.Data.Migration
                     b.Property<Guid>("Id")
                         .HasColumnType("RAW(16)");
 
+                    b.Property<string>("Addresses")
+                        .HasMaxLength(1000)
+                        .HasColumnType("NVARCHAR2(1000)");
+
                     b.Property<string>("Categories")
-                        .IsRequired()
                         .HasMaxLength(1000)
                         .HasColumnType("NVARCHAR2(1000)");
 
@@ -103,7 +106,6 @@ namespace soft.square.net.WebApi.Modules.Archiving.Infrastructure.Data.Migration
                         .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
 
                     b.Property<string>("Languages")
-                        .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("NVARCHAR2(100)");
 
@@ -118,7 +120,6 @@ namespace soft.square.net.WebApi.Modules.Archiving.Infrastructure.Data.Migration
                         .HasColumnType("NUMBER(10)");
 
                     b.Property<string>("PostKind")
-                        .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("NVARCHAR2(100)");
 
@@ -126,12 +127,10 @@ namespace soft.square.net.WebApi.Modules.Archiving.Infrastructure.Data.Migration
                         .HasColumnType("NUMBER(10)");
 
                     b.Property<string>("PressId")
-                        .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("NVARCHAR2(100)");
 
                     b.Property<string>("PrimaryCategoryId")
-                        .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("NVARCHAR2(100)");
 
@@ -141,7 +140,6 @@ namespace soft.square.net.WebApi.Modules.Archiving.Infrastructure.Data.Migration
                         .HasColumnType("NVARCHAR2(64)");
 
                     b.Property<string>("SearchKey")
-                        .IsRequired()
                         .HasMaxLength(2000)
                         .HasColumnType("NVARCHAR2(2000)");
 
@@ -158,8 +156,11 @@ namespace soft.square.net.WebApi.Modules.Archiving.Infrastructure.Data.Migration
                         .HasMaxLength(64)
                         .HasColumnType("NVARCHAR2(64)");
 
+                    b.Property<string>("Texts")
+                        .HasMaxLength(2000)
+                        .HasColumnType("NVARCHAR2(2000)");
+
                     b.Property<string>("Title")
-                        .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("NVARCHAR2(500)");
 
@@ -202,7 +203,6 @@ namespace soft.square.net.WebApi.Modules.Archiving.Infrastructure.Data.Migration
                         .HasColumnType("NVARCHAR2(32)");
 
                     b.Property<string>("By")
-                        .IsRequired()
                         .HasMaxLength(128)
                         .HasColumnType("NVARCHAR2(128)");
 
@@ -233,7 +233,6 @@ namespace soft.square.net.WebApi.Modules.Archiving.Infrastructure.Data.Migration
                         .HasColumnType("NVARCHAR2(64)");
 
                     b.Property<string>("Title")
-                        .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("NVARCHAR2(500)");
 

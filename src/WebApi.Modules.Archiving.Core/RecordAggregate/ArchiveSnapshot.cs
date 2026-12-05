@@ -45,10 +45,12 @@ public sealed class ArchiveSnapshot : AggregateRoot<Guid>, ITenantOwned
     public int Number { get; private set; }
     public int PostVersion { get; private set; }
     public string Kind { get; private set; } = "";
-    public string Title { get; private set; } = "";
+    private string? _title = ""; // Oracle stores "" as NULL: read back as ""
+    public string Title { get => _title ?? ""; private set => _title = value; }
     public DateTimeOffset At { get; private set; }
     /// <summary>The user who made the change (Content's <c>by</c>): for the newsroom only, never for readers.</summary>
-    public string By { get; private set; } = "";
+    private string? _by = ""; // Oracle stores "" as NULL: read back as ""
+    public string By { get => _by ?? ""; private set => _by = value; }
     /// <summary>Content's event data, as it arrived (JSON).</summary>
     public string Event { get; private set; } = "";
     /// <summary>The public version as Content served it (JSON), when <see cref="BodyStatus"/> is Captured.</summary>

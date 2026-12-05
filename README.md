@@ -32,15 +32,18 @@ archive), `archiving.manage` (capture a missing text; policies later), and, for 
 ## The model
 
 - **ArchiveRecord**: one per post and tenant (unique `PostId`). What the post is now: title, kind, press, categories,
-  unit path, permalink, languages, state (`Live`, `Unpublished`, `TakenDown`), first and last publication, the post
-  version last recorded, and a normalized search key (title, categories, permalink, public id).
+  unit path, permalink, state (`Live`, `Unpublished`, `TakenDown`), first and last publication, the post version last
+  recorded; from the public version last kept, its languages (its own and its translations), each language's headline
+  and summary, and each language's site path (`/ar/news/...`); and a normalized search key over all of these.
 - **ArchiveSnapshot**: numbered 1, 2, ... per record, never changed afterwards except to capture a missing text. The
   kind of change (`published`, `republished`, `translations`, `filing`, `unpublished`, `takedown`), who and when, the
-  event's JSON, and the public version (`Body`) with its SHA-256. `BodyStatus` says whether the text is `Captured`,
+  event's JSON, and the public version (`Body`) with its SHA-256: Content's public read in each language, keyed by
+  language, the post's own first (`{"en": {...}, "ar": {...}}`; `PublicVersion` reads it). `BodyStatus` says whether the text is `Captured`,
   `Missing` (Content could not be read: capture it later) or `None` (a removal has no public version).
 - **Search**: `SearchText.Normalize` lowercases and folds Arabic spelling variants (harakat and tatweel removed;
   أ إ آ ٱ → ا, ى → ي, ة → ه, ؤ → و, ئ → ي; Arabic-Indic digits → 0-9), for the stored key and the query alike. Every word
-  must match.
+  must match, in the working title or in any language's headline or summary, so "ركلات الترجيح" finds a post whose
+  working title is English.
 
 ## Events
 
@@ -53,10 +56,15 @@ Archiving subscribes to Content's live-version events (`ArchivingEvents.Subscrip
 | `content.post-unpublished.v1` | `unpublished` or `takedown`; no text |
 
 An event not newer than the record's post version (a redelivery, or out of order) changes nothing. The handler reads
-the public version from Content (`GET {Archiving:ApiBaseUrl}/api/content/public/{publicId}`, with the tenant) and keeps
-it with the snapshot; when that fails the snapshot is kept with `Missing` and can be captured later. Handlers only stage
+the public version from Content (`GET {Archiving:ApiBaseUrl}/api/content/public/{publicId}`, with the tenant), in the
+post's own language and then once per translation (`?culture=ar`), keeps it with the snapshot and indexes the record
+from it; when that fails the snapshot is kept with `Missing` and can be captured later. Handlers only stage
 changes: the platform saves them with the inbox row (`UsesIntegrationEvents`, outbox and inbox tables in the
-`InitialArchive` migration).
+`InitialArchive` migration). A record archived before a version kept every language is indexed again at its next live
+change, or when its missing text is captured.
+
+On Oracle, which stores `''` as NULL, the record and snapshot texts that may be empty take NULL and read back as `""`
+(migration `PublicTexts`).
 
 ## API
 

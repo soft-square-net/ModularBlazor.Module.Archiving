@@ -102,4 +102,25 @@ public sealed class ArchiveStoreTests : IDisposable
 
         (await store.RecordByPostAsync(9, Ct)).ShouldNotBeNull().PublicId.ShouldBe("p-9");
     }
+
+    [Fact]
+    public async Task APostIsFoundByItsArabicHeadline()
+    {
+        await using (var context = _db.For("acme"))
+        {
+            var store = new ArchiveStore(context);
+            var record = ArchiveRecord.Start(4, "p-4", Start);
+            record.Published(Live(4, 1, "Penalties decide the derby"), Start);
+            var version = """{"en":{"publicId":"p-4","language":"en","originalLanguage":"en","languages":["ar"],"document":{"content":{"headline":"Penalties decide the derby"}}},"ar":{"publicId":"p-4","language":"ar","document":{"content":{"headline":"ركلات الترجيح تحسم الديربي"}}}}""";
+            record.Indexed(PublicVersion.Read(version));
+            store.Add(record);
+            await store.SaveAsync(Ct);
+        }
+
+        await using var read = _db.For("acme");
+        var archive = new ArchiveStore(read);
+        (await archive.SearchAsync(Filter("ركلات الترجيح"), Ct)).Records.ShouldHaveSingleItem().PostId.ShouldBe(4);
+        (await archive.SearchAsync(Filter("penalties"), Ct)).Total.ShouldBe(1);
+        (await archive.RecordByPostAsync(4, Ct))!.Headlines()["ar"].ShouldBe("ركلات الترجيح تحسم الديربي");
+    }
 }
