@@ -79,6 +79,18 @@ Every call needs a signed-in caller in a tenant (`X-Tenant` header or the token'
 page): `Archiving:MaxPageSize` (default 100) caps the page size; `Archiving:ApiBaseUrl` is where Content's public API
 is reached (the gateway).
 
+Lookups (`Web/Lookups/ArchivingLookups.cs`, served by the host under `/api/archiving/lookups/{name}`, both need
+`archiving.view`):
+
+- `archiving.records`: key = the record id, text = the working title, marked "(unpublished)" or "(taken down)" (in
+  Arabic for `ar`); searched on the title, every language's headline and summary, the public id and the link; newest
+  change first. Filters: state, kind (`dynamicfields.post-kinds`), press (`content.presses`), primary category
+  (`content.categories`), last published.
+- `archiving.snapshots`: a record's snapshots, newest first; a cascade under a record (`?parent={recordId}`). Who
+  made the change is not sent.
+
+Policies and legal holds get a lookup once they are stored.
+
 In the Blazor client, the **Archive** menu entry opens the Archive page (`/archiving`): a search with a state filter,
 the records a page at a time, and a record's snapshots; a snapshot opens with the kept public version and the event.
 The texts are in `i18n/ar.json` (Arabic is the platform's default language).
