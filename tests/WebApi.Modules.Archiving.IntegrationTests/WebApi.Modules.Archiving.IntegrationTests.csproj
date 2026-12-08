@@ -12,6 +12,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\WebApi.Modules.Archiving.Infrastructure\WebApi.Modules.Archiving.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\WebApi.Modules.Archiving.UseCases\WebApi.Modules.Archiving.UseCases.csproj" />
+    <!-- The lookups (ArchivingLookups) are declared in the Web layer. -->
+    <ProjectReference Include="..\..\src\WebApi.Modules.Archiving.Web\WebApi.Modules.Archiving.Web.csproj" />
   </ItemGroup>
 
 </Project>
