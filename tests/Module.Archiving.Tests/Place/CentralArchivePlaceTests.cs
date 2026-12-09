@@ -93,14 +93,31 @@ public class CentralArchivePlaceTests
         var menu = await Place.MenuAsync(CentralArchivePlace.AssetId(id), canUseInPost: true, Ct);
         menu.Single(m => m.Id == CentralArchivePlace.DownloadCommand).Enabled.ShouldBeTrue();
         menu.Single(m => m.Id == CentralArchivePlace.UseInPostCommand).Enabled.ShouldBeTrue();
+        menu.Single(m => m.Id == CentralArchivePlace.RequestAccessCommand).Enabled.ShouldBeFalse(); // nothing to ask for: the original is open
 
         (await Place.MenuAsync(CentralArchivePlace.AssetId(id), canUseInPost: false, Ct)).Single(m => m.Id == CentralArchivePlace.UseInPostCommand).Enabled.ShouldBeFalse();
 
         _api.BrowseAssetAsync(id, Arg.Any<CancellationToken>()).Returns(Detail(id, canDownload: false));
-        (await Place.MenuAsync(CentralArchivePlace.AssetId(id), true, Ct)).ShouldAllBe(m => !m.Enabled);
+        var closed = await Place.MenuAsync(CentralArchivePlace.AssetId(id), true, Ct);
+        closed.Where(m => m.Id != CentralArchivePlace.RequestAccessCommand).ShouldAllBe(m => !m.Enabled);
+        closed.Single(m => m.Id == CentralArchivePlace.RequestAccessCommand).Enabled.ShouldBeTrue(); // the original is closed: it can be asked for
 
         _api.BrowseAssetAsync(id, Arg.Any<CancellationToken>()).Returns(Detail(id, withdrawn: DateTimeOffset.UnixEpoch));
         (await Place.MenuAsync(CentralArchivePlace.AssetId(id), true, Ct)).ShouldAllBe(m => !m.Enabled);
+    }
+
+    [Fact]
+    public async Task Request_the_original_sends_the_reason_and_needs_one()
+    {
+        var id = Guid.NewGuid();
+        _api.RequestAccessAsync(id, Arg.Any<RequestAccessBody>(), Arg.Any<CancellationToken>()).Returns(new AccessRequestDto { State = "Pending" });
+
+        (await Place.RunAsync(CentralArchivePlace.RequestAccessCommand, CentralArchivePlace.AssetId(id), ct: Ct)).Message.ShouldContain("why");
+        await _api.DidNotReceiveWithAnyArgs().RequestAccessAsync(default, default!, default);
+
+        var done = await Place.RunAsync(CentralArchivePlace.RequestAccessCommand, CentralArchivePlace.AssetId(id), ct: Ct, reason: " for the paper ", days: 7);
+        done.Message.ShouldContain("owner decides first");
+        await _api.Received(1).RequestAccessAsync(id, Arg.Is<RequestAccessBody>(b => b.Reason == "for the paper" && b.Days == 7), Arg.Any<CancellationToken>());
     }
 
     [Fact]
