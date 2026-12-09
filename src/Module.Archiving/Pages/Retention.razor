@@ -1,0 +1,287 @@
+@page "/archiving/retention"
+@inherits CentralPageBase
+
+@*
+  Takedowns, legal holds, retention and the two-step purge (A8).
+  Central archive (archiving.central.curate or .manage): the purge requests with the approvals each still needs
+  (GET /central/purges; approve and reject need archiving.purge with archiving.central.manage), the legal holds
+  (archiving.legal-hold), and each collection's retention policy (archiving.central.manage), with "Run the sweep now".
+  A publication (Connector mode, archiving.collection.manage): the purge requests that name its own files, to approve
+  or refuse (the owner's half), and the takedown notices it sent to the centre, with "Send now" for the ones that wait.
+*@
+
+<PageHeader Title="@L["Retention and takedowns"]" />
+
+<div class="mud-container mn-page">
+  <header class="mn-header">
+    <p class="mud-typography mud-typography-body1 mn-muted">
+      @L["A purge deletes a file's bytes for good. It needs the owner's approval and the central unit's; a legal hold stops it."]
+    </p>
+    <div class="mn-actions">
+      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="LoadAsync" disabled="@Busy">@L["Refresh"]</button>
+    </div>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 mn-error" role="alert">@Error</p>
+  }
+
+  @if (Status is null)
+  {
+    <p class="mud-typography mud-typography-body2 mn-muted">@L["Loading…"]</p>
+  }
+  else if (Status.IsCentral)
+  {
+    <section class="mud-paper mud-elevation-1 mn-card" aria-labelledby="purges-h">
+      <h2 id="purges-h" class="mud-typography mud-typography-h6">@L["Purge requests"]</h2>
+      <table class="mn-table">
+        <thead>
+          <tr><th>@L["File"]</th><th>@L["Owner"]</th><th>@L["Why"]</th><th>@L["Approvals"]</th><th>@L["State"]</th><th></th></tr>
+        </thead>
+        <tbody>
+          @foreach (var r in _purges)
+          {
+            var id = r.Id;
+            <tr>
+              <td>@r.FileName<br /><span class="mn-muted">@Size(r.Size)</span></td>
+              <td><code dir="ltr">@r.OwnerTenantId</code></td>
+              <td>@r.Reason<br /><span class="mn-muted">@(r.Source == "retention" ? L["Raised by a retention policy"] : L["Asked by {0}", r.RequestedBy])</span></td>
+              <td>
+                <span>@(r.OwnerApproved ? "✓" : "…") @L["Owner"]</span>,
+                <span>@(r.CentralApproved ? "✓" : "…") @L["Central unit"]</span>
+                @if (r.NeedsWorkflow) { <text>, <span>@(r.WorkflowApproved ? "✓" : "…") @L["Workflow"]</span></text> }
+              </td>
+              <td>@r.State@(r.Failure is { Length: > 0 } ? " — " + r.Failure : "")@(r.RejectedReason is { Length: > 0 } ? " — " + r.RejectedReason : "")</td>
+              <td class="mn-row-actions">
+                @if (r.State == "Requested" && !r.CentralApproved)
+                {
+                  <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" @onclick="() => ApproveAsync(id)" disabled="@Busy">@L["Approve"]</button>
+                }
+                @if (r.State == "Requested")
+                {
+                  <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-small" @onclick="() => RejectAsync(id)" disabled="@Busy">@L["Reject"]</button>
+                }
+              </td>
+            </tr>
+          }
+          @if (_purges.Count == 0)
+          {
+            <tr><td colspan="6" class="mn-muted">@L["No purge requests."]</td></tr>
+          }
+        </tbody>
+      </table>
+      <div class="mn-actions">
+        <input type="text" class="mud-input-slot" @bind="_purgeAsset" placeholder="@L["File id"]" aria-label="@L["File id"]" dir="ltr" />
+        <input type="text" class="mud-input-slot" @bind="_purgeReason" placeholder="@L["Why"]" aria-label="@L["Why"]" />
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="RequestPurgeAsync" disabled="@Busy">@L["Ask for a purge"]</button>
+      </div>
+    </section>
+
+    <section class="mud-paper mud-elevation-1 mn-card" aria-labelledby="holds-h">
+      <h2 id="holds-h" class="mud-typography mud-typography-h6">@L["Legal holds"]</h2>
+      <table class="mn-table">
+        <thead>
+          <tr><th>@L["Case"]</th><th>@L["File"]</th><th>@L["Why"]</th><th>@L["Placed"]</th><th></th></tr>
+        </thead>
+        <tbody>
+          @foreach (var h in _holds)
+          {
+            var id = h.Id;
+            <tr>
+              <td>@h.Case</td>
+              <td><code dir="ltr">@h.AssetId</code></td>
+              <td>@h.Reason</td>
+              <td>@h.PlacedBy, @h.PlacedAt.ToString("yyyy-MM-dd")</td>
+              <td class="mn-row-actions">
+                <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => ReleaseAsync(id)" disabled="@Busy">@L["Release"]</button>
+              </td>
+            </tr>
+          }
+          @if (_holds.Count == 0)
+          {
+            <tr><td colspan="5" class="mn-muted">@L["No legal holds."]</td></tr>
+          }
+        </tbody>
+      </table>
+      <div class="mn-actions">
+        <input type="text" class="mud-input-slot" @bind="_holdAsset" placeholder="@L["File id"]" aria-label="@L["File id"]" dir="ltr" />
+        <input type="text" class="mud-input-slot" @bind="_holdCase" placeholder="@L["Case"]" aria-label="@L["Case"]" />
+        <input type="text" class="mud-input-slot" @bind="_holdReason" placeholder="@L["Why"]" aria-label="@L["Why"]" />
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="PlaceHoldAsync" disabled="@Busy">@L["Place a hold"]</button>
+      </div>
+    </section>
+
+    <section class="mud-paper mud-elevation-1 mn-card" aria-labelledby="policy-h">
+      <h2 id="policy-h" class="mud-typography mud-typography-h6">@L["Retention"]</h2>
+      <p class="mud-typography mud-typography-body2 mn-muted">@L["Keep each file for N years after its last publication, or forever. When the time is up the policy asks for a purge; it never purges."]</p>
+      <table class="mn-table">
+        <thead>
+          <tr><th>@L["Collection"]</th><th>@L["Years to keep (empty: forever)"]</th><th>@L["On"]</th><th></th></tr>
+        </thead>
+        <tbody>
+          @foreach (var c in _collections)
+          {
+            var id = c.Id;
+            var edit = Edit(id);
+            <tr>
+              <td>@c.Name</td>
+              <td><input type="number" min="1" max="100" class="mud-input-slot" @bind="edit.Years" aria-label="@L["Years to keep (empty: forever)"]" /></td>
+              <td><input type="checkbox" @bind="edit.Enabled" aria-label="@L["On"]" /></td>
+              <td class="mn-row-actions">
+                <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" @onclick="() => SavePolicyAsync(id)" disabled="@Busy">@L["Save"]</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <div class="mn-actions">
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="SweepAsync" disabled="@Busy">@L["Run the sweep now"]</button>
+      </div>
+    </section>
+  }
+  else
+  {
+    <section class="mud-paper mud-elevation-1 mn-card" aria-labelledby="own-h">
+      <h2 id="own-h" class="mud-typography mud-typography-h6">@L["Purge requests for your files"]</h2>
+      <table class="mn-table">
+        <thead>
+          <tr><th>@L["File"]</th><th>@L["Why"]</th><th>@L["Approvals"]</th><th>@L["State"]</th><th></th></tr>
+        </thead>
+        <tbody>
+          @foreach (var r in _purges)
+          {
+            var id = r.Id;
+            <tr>
+              <td>@r.FileName<br /><span class="mn-muted">@Size(r.Size)</span></td>
+              <td>@r.Reason</td>
+              <td>@(r.OwnerApproved ? "✓" : "…") @L["Owner"], @(r.CentralApproved ? "✓" : "…") @L["Central unit"]</td>
+              <td>@r.State@(r.Failure is { Length: > 0 } ? " — " + r.Failure : "")</td>
+              <td class="mn-row-actions">
+                @if (r.State == "Requested" && !r.OwnerApproved)
+                {
+                  <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" @onclick="() => OwnerApproveAsync(id)" disabled="@Busy">@L["Approve"]</button>
+                  <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-small" @onclick="() => OwnerRejectAsync(id)" disabled="@Busy">@L["Refuse"]</button>
+                }
+              </td>
+            </tr>
+          }
+          @if (_purges.Count == 0)
+          {
+            <tr><td colspan="5" class="mn-muted">@L["No purge requests."]</td></tr>
+          }
+        </tbody>
+      </table>
+    </section>
+
+    <section class="mud-paper mud-elevation-1 mn-card" aria-labelledby="notices-h">
+      <h2 id="notices-h" class="mud-typography mud-typography-h6">@L["Takedown notices to the central archive"]</h2>
+      <p class="mud-typography mud-typography-body2 mn-muted">@L["When you withdraw a file you deposited, the central copy is withdrawn too. A notice the centre did not take yet waits here."]</p>
+      <table class="mn-table">
+        <thead>
+          <tr><th>@L["Notice"]</th><th>@L["File"]</th><th>@L["Why"]</th><th>@L["State"]</th><th>@L["Date"]</th></tr>
+        </thead>
+        <tbody>
+          @foreach (var n in _notices)
+          {
+            <tr>
+              <td>@n.Kind</td>
+              <td><code dir="ltr">@n.SourceFileId</code>@(n.SourceVersion is { } v ? " v" + v : "")</td>
+              <td>@n.Reason</td>
+              <td>@n.State@(n.LastError is { Length: > 0 } && n.State != "Sent" ? " — " + n.LastError : "")</td>
+              <td>@n.CreatedAt.ToString("yyyy-MM-dd HH:mm")</td>
+            </tr>
+          }
+          @if (_notices.Count == 0)
+          {
+            <tr><td colspan="5" class="mn-muted">@L["Nothing was sent."]</td></tr>
+          }
+        </tbody>
+      </table>
+      <div class="mn-actions">
+        <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" @onclick="SendNoticesAsync" disabled="@(Busy || !_notices.Any(n => n.State != "Sent"))">@L["Send now"]</button>
+      </div>
+    </section>
+  }
+</div>
+
+@code {
+  private sealed class PolicyEdit
+  {
+    public int? Years { get; set; }
+    public bool Enabled { get; set; }
+  }
+
+  private IReadOnlyList<PurgeRequestDto> _purges = [];
+  private IReadOnlyList<LegalHoldDto> _holds = [];
+  private IReadOnlyList<CollectionDto> _collections = [];
+  private IReadOnlyList<NoticeDto> _notices = [];
+  private readonly Dictionary<Guid, PolicyEdit> _edits = [];
+  private string _purgeAsset = "", _purgeReason = "", _holdAsset = "", _holdCase = "", _holdReason = "";
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender) await LoadAsync();
+  }
+
+  private PolicyEdit Edit(Guid collectionId) => _edits.TryGetValue(collectionId, out var e) ? e : _edits[collectionId] = new PolicyEdit();
+
+  private async Task LoadAsync()
+  {
+    if (!await LoadStatusAsync() || Status is null) return;
+    await RunAsync(async () =>
+    {
+      if (Status.IsCentral)
+      {
+        var page = await Api.ListPurgeRequestsAsync(null, null, 1, 100);
+        _purges = [.. page.Requests];
+        _holds = [.. await Api.ListLegalHoldsAsync(null, true)];
+        _collections = [.. await Api.ListCollectionsAsync()];
+        _edits.Clear();
+        foreach (var policy in await Api.ListRetentionPoliciesAsync())
+            _edits[policy.CollectionId] = new PolicyEdit { Years = policy.KeepYears, Enabled = policy.Enabled };
+      }
+      else
+      {
+        _purges = [.. await Api.ListOwnPurgesAsync()];
+        _notices = [.. (await Api.ListNoticesAsync(1, 50)).Notices];
+      }
+    }, toast: false);
+  }
+
+  private Task ApproveAsync(Guid id) => RunAsync(async () => await Api.ApprovePurgeAsync(id), LoadAsync);
+
+  private Task RejectAsync(Guid id) => RunAsync(async () => await Api.RejectPurgeAsync(id, new PurgeReasonRequest { Reason = L["Rejected by the central unit"] }), LoadAsync);
+
+  private Task OwnerApproveAsync(Guid id) => RunAsync(async () => await Api.ApproveOwnPurgeAsync(id), LoadAsync);
+
+  private Task OwnerRejectAsync(Guid id) => RunAsync(async () => await Api.RejectOwnPurgeAsync(id, new OwnerDecisionRequest { Reason = L["The owner does not agree"] }), LoadAsync);
+
+  private Task RequestPurgeAsync() => RunAsync(async () =>
+  {
+    await Api.RequestPurgeAsync(Guid.Parse(_purgeAsset.Trim()), new PurgeReasonRequest { Reason = _purgeReason.Trim() });
+    _purgeAsset = _purgeReason = "";
+  }, LoadAsync);
+
+  private Task PlaceHoldAsync() => RunAsync(async () =>
+  {
+    await Api.PlaceLegalHoldAsync(Guid.Parse(_holdAsset.Trim()), new PlaceHoldRequest { Case = _holdCase.Trim(), Reason = _holdReason.Trim() });
+    _holdAsset = _holdCase = _holdReason = "";
+  }, LoadAsync);
+
+  private Task ReleaseAsync(Guid id) => RunAsync(async () => await Api.ReleaseLegalHoldAsync(id), LoadAsync);
+
+  private Task SavePolicyAsync(Guid collectionId) => RunAsync(async () =>
+  {
+    var edit = Edit(collectionId);
+    await Api.SetRetentionPolicyAsync(collectionId, new RetentionPolicyRequest { KeepYears = edit.Years, Enabled = edit.Enabled });
+  }, LoadAsync);
+
+  private Task SweepAsync() => RunAsync(async () =>
+  {
+    var done = await Api.RunRetentionSweepAsync();
+    await MudTail.ToastAsync(L["Sweep done: {0} purge requests raised, {1} files purged, {2} waiting.", done.Raised, done.Purged, done.Waiting], "success");
+  }, LoadAsync);
+
+  private Task SendNoticesAsync() => RunAsync(async () => _notices = [.. (await Api.SendNoticesAsync()).Notices], toast: false);
+}
