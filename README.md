@@ -188,16 +188,20 @@ are read-only in the explorer (no rename, move, delete, share); **Deposit to cen
   thumbnail, title, keywords or terms for a central file yet.
 - *Deposit to central archive…* is a file handler of verb `describe` for the type families (the platform rejects `*/*`); it shows on any file Storage offers a Describe handler for.
 - *Open / Download act on the first selected file*; Request access and Use in a post take one file (`single`).
-- *Background deposits need a tenant-bound service token.* A client-credentials token has no tenant claim, and the host admits
-  a cross-tenant call only from a token whose tenant is known. Rule deposits therefore queue and wait for "Send now".
+- *Background deposits need a tenant-bound service token* (Platform preview.34 or newer). A plain client-credentials token has no
+  tenant claim, and the host admits a cross-tenant call only from a token whose tenant is known. The connector therefore asks the
+  identity service for a token **bound to this publication's tenant** (`tenant=<id>` on the token request) for its calls to the centre.
+  Set it up in the identity service: list this publication's tenant in the service client's `Identity:ServiceClients:n:BoundTenants`
+  (exact ids, no `*`), and keep the host's `Tenancy:CrossTenant:Grants` entry from the publication to the centre for `archive.deposit`.
+  Without that (an older identity service, or a tenant not in the list) the plain token is used and rule deposits queue and wait for
+  "Send now", as before; a refusal is not asked again for two minutes.
 - **Quotas live in Storage's quota tree** (needs Storage with `PUT/GET /api/storage/collections/{id}/quota`, Storage PR #30). A collection's limit
   (the agreement's `collectionQuotaBytes`) is pushed to a `Collection` node under the tenant, the collection folder is bound to it, and Storage counts
   and enforces what its folder holds. The archive still checks a deposit up front (the file is not in Storage yet), but its `UsedBytes` is aligned
   by every sync to what Storage counts plus the deposits still importing. A Storage without the endpoints answers 404: the archive then keeps its own count.
 - **Background sync** (`Archiving:SyncMinutes`, default 5, 0 = off). Central: the staff's "Sync" (agreement changes such as a link's new quota, imports
   finished or failed, quota mirror) runs on a schedule, so nobody has to press it or open an asset. Connector: with the service client set, the waiting
-  deposits are sent and the copies whose import ended are finished; until the platform issues tenant-bound service tokens the centre accepts, deposits
-  stay `Pending` for "Send now". Copy *flag* checks (withdrawn at the centre) still need the user's token ("Check").
+  deposits are sent and the copies whose import ended are finished; deposits stay `Pending` for "Send now" unless the service client has a tenant-bound token (see the limits below). Copy *flag* checks (withdrawn at the centre) still need the user's token ("Check").
 - **Server messages are coded.** A refusal keeps its English text and adds a `code` and `args` (problem details) or `...ErrorCode`/`...ErrorArgs` (records
   that keep a message, like a deposit's note). The screens show `msg.{code}` from `i18n/ar.json`; the Explorer place words the common ones in Arabic itself.
 - Texts, credits and rights travel with a deposit, but not back with a "use in a post" copy (Media has no write API for it).

@@ -40,46 +40,72 @@ internal sealed class ArchiveGateway(IHttpClientFactory clients, IHttpContextAcc
 /// <summary>
 /// The archive's own access token (client credentials from <c>Archiving:ServiceAuthority</c>, <c>ServiceClientId</c> and
 /// <c>ServiceClientSecret</c>). Null when the settings are empty or the identity service does not answer. Cached until a minute
-/// before it expires (a singleton).
+/// before it expires, one per bound tenant (a singleton).
+/// <para>
+/// With <c>boundTenant</c> the request carries <c>tenant=&lt;id&gt;</c> and the identity service issues a <em>tenant-bound</em> token, which the
+/// centre accepts as a call from that publication (a cross-tenant call, gated by the host's grants and the agreement). Only for a
+/// tenant in the client's <c>Identity:ServiceClients:n:BoundTenants</c>; an older identity service, or one that refuses, gives null
+/// (the caller then keeps the plain token, and a deposit waits for "Send now" as before).
+/// </para>
 /// </summary>
 internal sealed class ArchiveServiceToken(IHttpClientFactory clients, IOptions<ArchivingOptions> options)
 {
     private readonly SemaphoreSlim _lock = new(1, 1);
-    private string? _token;
-    private DateTimeOffset _expires;
+    private readonly Dictionary<string, (string? Token, DateTimeOffset Expires)> _tokens = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly TimeSpan RefusedFor = TimeSpan.FromMinutes(2);
 
-    public async Task<string?> GetAsync(CancellationToken ct)
+    public async Task<string?> GetAsync(CancellationToken ct, string? boundTenant = null)
     {
         var o = options.Value;
         if (string.IsNullOrWhiteSpace(o.ServiceAuthority) || string.IsNullOrWhiteSpace(o.ServiceClientId) || string.IsNullOrWhiteSpace(o.ServiceClientSecret))
             return null;
-        if (_token is not null && _expires > DateTimeOffset.UtcNow.AddMinutes(1)) return _token;
+        var key = boundTenant?.Trim() ?? "";
+        if (Fresh(key) is { } cached) return cached.Token;
         await _lock.WaitAsync(ct);
         try
         {
-            if (_token is not null && _expires > DateTimeOffset.UtcNow.AddMinutes(1)) return _token;
+            if (Fresh(key) is { } again) return again.Token;
             using var http = clients.CreateClient(nameof(ArchiveServiceToken));
-            using var response = await http.PostAsync($"{o.ServiceAuthority.TrimEnd('/')}/connect/token", new FormUrlEncodedContent(new Dictionary<string, string>
+            var form = new Dictionary<string, string>
             {
                 ["grant_type"] = "client_credentials",
                 ["client_id"] = o.ServiceClientId,
                 ["client_secret"] = o.ServiceClientSecret,
                 ["scope"] = "api"
-            }), ct);
-            if (!response.IsSuccessStatusCode) return null;
+            };
+            if (key.Length > 0) form["tenant"] = key;
+            using var response = await http.PostAsync($"{o.ServiceAuthority.TrimEnd('/')}/connect/token", new FormUrlEncodedContent(form), ct);
+            if (!response.IsSuccessStatusCode)
+            {
+                // A refused bound token is not asked for again at once (the plain token is used meanwhile).
+                if (key.Length > 0) Remember(key, null, DateTimeOffset.UtcNow + RefusedFor + TimeSpan.FromMinutes(1));
+                return null;
+            }
             using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
             if (json.RootElement.TryGetProperty("access_token", out var t) && t.GetString() is { Length: > 0 } token)
             {
-                _token = token;
-                _expires = DateTimeOffset.UtcNow.AddSeconds(json.RootElement.TryGetProperty("expires_in", out var e) && e.TryGetInt32(out var s) ? s : 300);
+                var seconds = json.RootElement.TryGetProperty("expires_in", out var e) && e.TryGetInt32(out var s) ? s : 300;
+                Remember(key, token, DateTimeOffset.UtcNow.AddSeconds(seconds));
+                return token;
             }
-            return _token;
+            return null;
         }
         catch (Exception e) when (e is HttpRequestException or JsonException || (e is TaskCanceledException && !ct.IsCancellationRequested))
         {
             return null;
         }
         finally { _lock.Release(); }
+    }
+
+    /// <summary>What is kept for the key and still good (a null token: the identity service refused it a moment ago); null: ask again.</summary>
+    private (string? Token, DateTimeOffset Expires)? Fresh(string key)
+    {
+        lock (_tokens) return _tokens.TryGetValue(key, out var entry) && entry.Expires > DateTimeOffset.UtcNow.AddMinutes(1) ? entry : null;
+    }
+
+    private void Remember(string key, string? token, DateTimeOffset expires)
+    {
+        lock (_tokens) _tokens[key] = (token, expires);
     }
 }
 
