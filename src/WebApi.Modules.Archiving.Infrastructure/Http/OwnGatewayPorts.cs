@@ -10,7 +10,7 @@ using soft.square.net.WebApi.Modules.Archiving.UseCases.Connector;
 namespace soft.square.net.WebApi.Modules.Archiving.Infrastructure.Http;
 
 /// <summary>
-/// <see cref="IOwnStorage"/> over this publication's Storage API (<c>/api/storage</c>, A3's tickets and imports), through the gateway, in its own tenant.
+/// <see cref="IOwnStorage"/> over this publication's Storage API (<c>/api/storage</c>, A3's tickets and imports), through the gateway, in its own tenant (the service client reads one file by id with <c>storage.archive-read</c>).
 /// The wire shapes are Storage's; they are read tolerantly here (a field Storage adds changes nothing).
 /// </summary>
 internal sealed class OwnStorageGateway(ConnectorGateway gateway, ILogger<OwnStorageGateway> log) : IOwnStorage

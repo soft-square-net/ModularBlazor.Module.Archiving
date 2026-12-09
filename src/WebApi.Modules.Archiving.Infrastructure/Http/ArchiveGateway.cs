@@ -11,7 +11,7 @@ namespace soft.square.net.WebApi.Modules.Archiving.Infrastructure.Http;
 /// <summary>
 /// The central archive's calls to the other modules of its own tenant (Storage, Organization), through the gateway
 /// (<c>Archiving:ApiBaseUrl</c>), never in process. They carry the archive's own service token (client credentials,
-/// <c>Archiving:Service*</c>; the host grants the client <c>storage.lifecycle</c> in each tenant): the caller of a deposit is
+/// <c>Archiving:Service*</c>; the host grants the client <c>storage.lifecycle</c> and <c>storage.archive-read</c> in each tenant): the caller of a deposit is
 /// another publication's user, who holds nothing here. Without a service client the caller's own token is used (the archive's
 /// staff calling for themselves). The tenant is always the archive's own.
 /// </summary>
