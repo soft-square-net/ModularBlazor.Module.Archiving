@@ -1,5 +1,15 @@
 namespace soft.square.net.WebApi.Modules.Archiving.UseCases;
 
+/// <summary>The two modes the module runs in (<see cref="ArchivingOptions.Mode"/>).</summary>
+public static class ArchivingModes
+{
+    /// <summary>A publication's archive: its posts' records and snapshots (and, in the next phase, the deposits it sends to the centre).</summary>
+    public const string Connector = "Connector";
+
+    /// <summary>The central archive of an organization: collections, deposited assets, agreements, activity. Runs in the archive tenant.</summary>
+    public const string Central = "Central";
+}
+
 /// <summary>Module settings (section <c>Archiving</c>; defaults in the manifest, changed on the Host Modules page).</summary>
 public sealed class ArchivingOptions
 {
@@ -8,8 +18,32 @@ public sealed class ArchivingOptions
 
     /// <summary>
     /// The gateway's address (e.g. <c>http://gateway:5080</c>), through which the archive reads the public version of a
-    /// post from Content (<c>/api/content/public/{publicId}</c>, anonymous, with the tenant in <c>X-Tenant</c>). Empty:
-    /// snapshots keep Content's event only, and their text stays missing.
+    /// post from Content (<c>/api/content/public/{publicId}</c>, anonymous, with the tenant in <c>X-Tenant</c>), and, in
+    /// Central mode, Storage's and Organization's APIs. Empty: snapshots keep Content's event only, and their text stays
+    /// missing; a central archive cannot make folders or import files.
     /// </summary>
     public string? ApiBaseUrl { get; set; }
+
+    /// <summary>
+    /// <see cref="ArchivingModes.Connector"/> (default) or <see cref="ArchivingModes.Central"/>. Central is for the one tenant
+    /// that is the organization's archive (the Central Unit's tenant): it serves the central endpoints (<c>/api/archiving/central/...</c>);
+    /// in every other tenant those answer 404.
+    /// </summary>
+    public string Mode { get; set; } = ArchivingModes.Connector;
+
+    /// <summary>The identity service the archive's own service client signs in at (client credentials); empty: calls carry the caller's token.</summary>
+    public string? ServiceAuthority { get; set; }
+
+    /// <summary>The module's service client (registered in the identity service); the host grants it <c>storage.lifecycle</c> in each tenant.</summary>
+    public string? ServiceClientId { get; set; }
+
+    public string? ServiceClientSecret { get; set; }
+
+    /// <summary>How long the agreements (the tenant's links, read from Organization) are kept before they are read again.</summary>
+    public int AgreementCacheSeconds { get; set; } = 30;
+
+    /// <summary>A deposit whose import never started (a crash between the two writes) is given up after this many minutes.</summary>
+    public int ImportStartGraceMinutes { get; set; } = 15;
+
+    public bool IsCentral => string.Equals(Mode, ArchivingModes.Central, StringComparison.OrdinalIgnoreCase);
 }

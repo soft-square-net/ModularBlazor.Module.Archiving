@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using soft.square.net.WebApi.Data;
 using soft.square.net.WebApi.Modules.Archiving.Infrastructure.Data;
 using soft.square.net.WebApi.Modules.Archiving.Infrastructure.Http;
+using soft.square.net.WebApi.Modules.Archiving.UseCases.Central;
 using soft.square.net.WebApi.Modules.Archiving.UseCases.Records;
 
 namespace soft.square.net.WebApi.Modules.Archiving.Infrastructure;
@@ -22,6 +23,17 @@ public static class InfrastructureServiceExtensions
         services.AddIntegrationEvents<ArchivingDbContext>(o => o.Source = "archiving");
         services.AddScoped<IArchiveStore, ArchiveStore>();
         services.AddHttpClient<IContentReader, ContentReader>(client => client.Timeout = TimeSpan.FromSeconds(15));
+
+        // The central archive (Central mode): its data, and its calls to Storage and Organization through the gateway.
+        services.AddScoped<ICentralStore, CentralStore>();
+        services.AddHttpContextAccessor();
+        services.AddHttpClient(ArchiveGateway.ClientName, client => client.Timeout = TimeSpan.FromSeconds(30));
+        services.AddHttpClient(nameof(ArchiveServiceToken), client => client.Timeout = TimeSpan.FromSeconds(15));
+        services.AddSingleton<ArchiveServiceToken>();
+        services.AddSingleton<AgreementCache>();
+        services.AddScoped<ArchiveGateway>();
+        services.AddScoped<IAgreementSource, OrganizationAgreementSource>();
+        services.AddScoped<IArchiveStorage, StorageGatewayPort>();
         return services;
     }
 }

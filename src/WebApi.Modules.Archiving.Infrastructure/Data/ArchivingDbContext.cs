@@ -2,6 +2,7 @@ using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Data;
+using soft.square.net.WebApi.Modules.Archiving.Core.CentralAggregate;
 using soft.square.net.WebApi.Modules.Archiving.Core.RecordAggregate;
 
 namespace soft.square.net.WebApi.Modules.Archiving.Infrastructure.Data;
@@ -24,6 +25,12 @@ public sealed class ArchivingDbContext(DbContextOptions<ArchivingDbContext> opti
     public DbSet<ArchiveRecord> Records => Set<ArchiveRecord>();
     public DbSet<ArchiveSnapshot> Snapshots => Set<ArchiveSnapshot>();
 
+    // The central archive (Central mode; the tables exist in every tenant's database, empty where the module runs as a connector).
+    public DbSet<Collection> Collections => Set<Collection>();
+    public DbSet<ArchiveAsset> Assets => Set<ArchiveAsset>();
+    public DbSet<ActivityEntry> Activity => Set<ActivityEntry>();
+    public DbSet<TermMapping> TermMappings => Set<TermMapping>();
+
     protected override void ConfigureModel(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
@@ -42,6 +49,10 @@ public sealed class ArchivingDbContext(DbContextOptions<ArchivingDbContext> opti
                 modelBuilder.Entity<ArchiveRecord>().Property(name).IsRequired(false);
             modelBuilder.Entity<ArchiveSnapshot>().Property(s => s.Title).IsRequired(false);
             modelBuilder.Entity<ArchiveSnapshot>().Property(s => s.By).IsRequired(false);
+
+            // The central archive's long texts are unbounded there too (a title list and a search key past 2000 characters).
+            modelBuilder.Entity<ArchiveAsset>().Property(a => a.Texts).HasColumnType("NCLOB");
+            modelBuilder.Entity<ArchiveAsset>().Property(a => a.SearchKey).HasColumnType("NCLOB");
         }
     }
 

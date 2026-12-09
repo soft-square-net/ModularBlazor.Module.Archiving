@@ -2,8 +2,11 @@ namespace soft.square.net.WebApi.Modules.Archiving.UseCases;
 
 /// <summary>
 /// The module's permissions, named <c>archiving.&lt;action&gt;</c>. The manifest lists <see cref="All"/>; admins grant them
-/// per tenant. Phase 1 uses <see cref="View"/> and <see cref="Manage"/>; the others are declared for the policies,
-/// restore and legal holds of the next phases, so grants can be prepared.
+/// per tenant. <see cref="View"/> and <see cref="Manage"/> serve the archive of published posts. The central archive
+/// (Central mode, in the archive tenant) is run by <see cref="CentralCurate"/> and <see cref="CentralManage"/>. The
+/// permissions of the publications that use it (<see cref="Deposit"/>, <see cref="Browse"/>, <see cref="Request"/>,
+/// <see cref="Download"/>, <see cref="CollectionManage"/>) are declared here so grants can be prepared; the connector (next
+/// phase) checks them in the publication's own tenant before it calls the centre. The others wait for later phases.
 /// </summary>
 public static class ArchivingPermissions
 {
@@ -13,12 +16,30 @@ public static class ArchivingPermissions
     public const string Purge = "archiving.purge";
     public const string LegalHold = "archiving.legal-hold";
 
+    // The central archive, in the archive tenant.
+    public const string CentralCurate = "archiving.central.curate";
+    public const string CentralManage = "archiving.central.manage";
+
+    // The publications' side (connector), in each publication's tenant.
+    public const string Deposit = "archiving.deposit";
+    public const string Browse = "archiving.browse";
+    public const string Request = "archiving.request";
+    public const string Download = "archiving.download";
+    public const string CollectionManage = "archiving.collection.manage";
+
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
         new(View, "Search the archive of published posts and read their snapshots."),
         new(Manage, "Manage the archive: capture missing snapshot texts, and (later) the archiving and retention policies."),
         new(Restore, "Restore an archived post as a new draft (later phase)."),
         new(Purge, "Approve purging archived snapshots past their retention (later phase)."),
-        new(LegalHold, "Place and release legal holds on archived posts and their media (later phase).")
+        new(LegalHold, "Place and release legal holds on archived posts and their media (later phase)."),
+        new(CentralCurate, "Central archive: see every collection's catalogue and the activity log, curate the descriptions, keywords and terms of deposited files, and confirm mapped keywords."),
+        new(CentralManage, "Central archive: read the agreements, sync collections with them, narrow or withdraw deposited files. Not available while acting as another user.") { BlockedWhileActing = true },
+        new(Deposit, "Send files to the organization's central archive (the publication's side)."),
+        new(Browse, "Search the central archive's catalogue: the metadata and previews of the files open to this publication."),
+        new(Request, "Ask the central archive for a file this publication may not download yet."),
+        new(Download, "Download originals from the central archive that are open to this publication."),
+        new(CollectionManage, "Decide who sees this publication's collection in the central archive, and approve requests for its files.")
     ];
 }

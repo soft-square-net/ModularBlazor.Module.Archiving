@@ -2,8 +2,8 @@ namespace soft.square.net.WebApi.Modules.Archiving.UseCases;
 
 public static class ResultExtensions
 {
-    /// <summary>A failed <see cref="Result"/> as a <see cref="Result{T}"/>: same status, same messages.</summary>
-    public static Result<T> As<T>(this Result failure) => failure.Status switch
+    /// <summary>A failed result (of any type) as a <see cref="Result{T}"/>: same status, same messages.</summary>
+    public static Result<T> As<T>(this Ardalis.Result.IResult failure) => failure.Status switch
     {
         ResultStatus.Forbidden => Result<T>.Forbidden([.. failure.Errors]),
         ResultStatus.NotFound => Result<T>.NotFound([.. failure.Errors]),

@@ -95,9 +95,43 @@ In the Blazor client, the **Archive** menu entry opens the Archive page (`/archi
 the records a page at a time, and a record's snapshots; a snapshot opens with the kept public version and the event.
 The texts are in `i18n/ar.json` (Arabic is the platform's default language).
 
+## Central mode (phase A5)
+
+`Archiving:Mode` is `Connector` (the default: the publication's own post archive above) or `Central`: the tenant is the
+shared archive of a group of publications, and the `/api/archiving/central` routes work.
+
+| Route (under `/api/archiving/central`) | Who | Use case |
+| --- | --- | --- |
+| `GET /status` | any permission-less caller | mode and counts |
+| `POST /deposits` | another publication, `CrossTenant("archive.deposit")` | `DepositCommand`: idempotent on (collection, source file, version, SHA-256); checks the agreement, the collection's quota and the licence; starts a Storage import from the caller's export ticket |
+| `GET /catalog`, `GET /assets/{id}` | another publication, `CrossTenant("archive.read")`; or staff with `archiving.central.browse` | the catalogue trimmed to what the caller may see (`AssetAccess`) |
+| `PUT /assets/{id}`, `PUT /assets/{id}/visibility`, `POST /assets/{id}/withdraw` | staff (`archiving.central.curate`) | curate texts, narrow visibility (never widen), withdraw |
+| `GET /agreements`, `GET /collections`, `PUT /collections/{id}`, `POST /sync` | staff (`archiving.central.manage`, `archiving.collection.manage`) | read-only agreements, collections with quota use, import sync |
+| `GET /activity`, `GET /mappings`, `POST /mappings/{id}/confirm` | staff | activity log; keyword/term mapping to archive keys |
+
+Cross-tenant endpoints carry no tenant permission: a caller from another tenant holds none here. They authorize from the
+**agreement**, the Organization module's tenant link with the `archive.deposit` / `archive.read` capability and its
+settings (`DefaultVisibility`, `CollectionQuotaBytes`), read from `GET api/organization/local/links` and cached for
+`Archiving:AgreementCacheSeconds`. The host must also grant the capability to the calling tenant in
+`Tenancy:CrossTenant:Grants` (empty by default).
+
+Visibility of an asset is the narrower of what the depositor asked (else the licence default) and the collection's
+default; the agreement can only narrow. A missing or revoked read link shows nothing, not even the owner's own files.
+Import status is synced when an asset is read and by `POST /central/sync`; there is no background sweeper yet.
+
+Settings: `Archiving:Mode`, `Archiving:ServiceAuthority`, `Archiving:ServiceClientId` (the module's service client, rights
+`storage.lifecycle`) and `Archiving:AgreementCacheSeconds`. The service client's **secret** is not a module setting: set
+`Archiving:ServiceClientSecret` in the host's configuration/secrets. MinIO only for local runs; no real AWS keys.
+
+The client module adds **Agreements**, **Collections** and **Activity** pages (they say so when the archive is not Central).
+
 ## Not yet
 
-Policies (daily retention, approval through an Elsa workflow, `archiving.retention-due.v1`), legal holds, restore to a
+Central: downloads and presigned links, access requests and the Explorer place (phase A6), a background import sweeper,
+Storage's quota tree (collection quotas are counted here), and a Keywords-module lookup by `sameAs` (mapping is archive-local).
+Organization.Contracts with A4's `LinksAsync` is not published yet, so agreements are read over HTTP with a local DTO.
+
+Connector mode: Policies (daily retention, approval through an Elsa workflow, `archiving.retention-due.v1`), legal holds, restore to a
 Content draft, the events Archiving will publish (`archiving.post-archived.v1`, `archiving.post-restored.v1`),
 Content's `content-archived.v1`, snapshots kept as files in Storage under holds, and public archive pages (in
 ContentDesigner).

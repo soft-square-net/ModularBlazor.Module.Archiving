@@ -6,3 +6,10 @@ using soft.square.net.ModularBlazor.Abstractions;
 [assembly: ClientModule(Name = "Archiving", Layout = "default", RoutePrefixes = new[] { "archiving" },
     Dependencies = new[] { "WebApi.Modules.Archiving.Client" }, Styles = new[] { "archiving.css" },
     NavTitle = "Archive", NavHref = "archiving", NavOrder = 50)]
+
+// The Central pages (Agreements, Collections, Activity) only show data where the archive runs in Central mode.
+[assembly: MenuGroup("archiving", "Archive", Icon = "archive", Order = 50)]
+[assembly: MenuLink("archive", "Archive", "archiving", Parent = "archiving", Icon = "archive", Order = 10)]
+[assembly: MenuLink("agreements", "Agreements", "archiving/agreements", Parent = "archiving", Icon = "handshake", Order = 20)]
+[assembly: MenuLink("collections", "Collections", "archiving/collections", Parent = "archiving", Icon = "folders", Order = 30)]
+[assembly: MenuLink("activity", "Activity", "archiving/activity", Parent = "archiving", Icon = "history", Order = 40)]
