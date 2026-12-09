@@ -4,6 +4,7 @@ using ConnectorRoutes = soft.square.net.WebApi.Modules.Archiving.Web.Connector;
 using RequestRoutes = soft.square.net.WebApi.Modules.Archiving.Web.Requests;
 using Records = soft.square.net.WebApi.Modules.Archiving.Web.Records;
 using Retention = soft.square.net.WebApi.Modules.Archiving.Web.Retention;
+using Explorer = soft.square.net.WebApi.Modules.Archiving.Web.Explorer;
 
 namespace soft.square.net.WebApi.Modules.Archiving.Web;
 
@@ -75,6 +76,13 @@ public sealed class ArchivingRoutes : ICarterModule
         Retention.ListOwnerPurges.Map(central);
         Retention.OwnerApprovePurge.Map(central);
         Retention.OwnerRejectPurge.Map(central);
+
+        // The Files explorer's "Central archive" place (Storage's place contract): answers 404 where the tenant has none.
+        var explorer = app.MapGroup("/explorer").WithTags("Explorer").AddEndpointFilter<ArchivingProblemsFilter>();
+        Explorer.ExplorerPlace.Map(explorer);
+        Explorer.ExplorerList.Map(explorer);
+        Explorer.ExplorerChildren.Map(explorer);
+        Explorer.ExplorerCommand.Map(explorer);
 
         // The publication's connector to the central archive (Archiving:Mode = Connector, the default): every endpoint answers 404 in the archive's own tenant.
         var connector = app.MapGroup("/connector").WithTags("Connector").AddEndpointFilter<ArchivingProblemsFilter>();

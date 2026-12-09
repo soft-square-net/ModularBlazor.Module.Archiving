@@ -7,6 +7,7 @@ using soft.square.net.WebApi.Modules.Archiving.UseCases;
 using soft.square.net.WebApi.Modules.Archiving.UseCases.Central;
 using soft.square.net.WebApi.Modules.Archiving.UseCases.Connector;
 using soft.square.net.WebApi.Modules.Archiving.UseCases.Events;
+using soft.square.net.WebApi.Modules.Archiving.UseCases.Explorer;
 using soft.square.net.WebApi.Modules.Archiving.UseCases.Search;
 using soft.square.net.WebApi.Modules.Archiving.UseCases.Retention;
 using soft.square.net.WebApi.Modules.Archiving.Web.Requests;
@@ -36,6 +37,7 @@ public static class ServiceConfigs
         services.AddRequestServices();
 
         // The publication's connector (Connector mode).
+        services.AddScoped<CentralPlace>();
         services.AddScoped<ConnectorCaller>();
         services.AddScoped<ConnectorGuard>();
         services.AddScoped<ConnectorLogger>();

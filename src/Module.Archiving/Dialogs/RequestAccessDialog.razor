@@ -1,0 +1,28 @@
+@attribute [ClientDialog(ArchivingDialogs.RequestAccess, Title = "Request access", MaxWidth = "520px", Provides = new[] { "storage:place" }, Permissions = new[] { "archiving.browse" })]
+@inherits ArchivingPageBase
+
+@*
+  Dialog "Module.Archiving/request-access". Asked by the Central archive place of the Explorer ("Request access…"): why the original is
+  needed and for how many days. Nothing is sent here: it closes with { reason, days } and the place's command sends the request.
+*@
+
+<div class="mud-dialog-content ar-request">
+  @if (_name is { Length: > 0 })
+  {
+    <p class="mud-typography mud-typography-body2"><strong>@_name</strong>@(_count > 1 ? " " + L["and {0} more", _count - 1] : "")</p>
+  }
+  <label class="mn-form">
+    <span>@L["Why is the original needed?"]</span>
+    <textarea class="mud-input-slot" rows="3" maxlength="500" @bind="_reason" @bind:event="oninput"></textarea>
+  </label>
+  <label class="mn-form">
+    <span>@L["Days of access (optional)"]</span>
+    <input class="mud-input-slot" type="number" min="1" max="365" dir="ltr" @bind="_days" />
+  </label>
+</div>
+
+<div class="mud-dialog-actions">
+  <button type="button" class="mud-button-root mud-button-text mud-button-medium" @onclick="Dialog.Cancel">@L["Cancel"]</button>
+  <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="Send"
+          disabled="@(!CanSend)">@L["Request access"]</button>
+</div>

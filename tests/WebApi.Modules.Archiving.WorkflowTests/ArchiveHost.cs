@@ -45,6 +45,9 @@ public sealed class ArchiveHost : IAsyncDisposable
 
     public Grants Grants { get; } = new();
 
+    /// <summary>The mediator behind the explorer place's routes (the route tests answer its queries).</summary>
+    public Mediator.ISender Sender { get; } = NSubstitute.Substitute.For<Mediator.ISender>();
+
     public static async Task<ArchiveHost> StartAsync()
     {
         var host = new ArchiveHost();
@@ -62,6 +65,8 @@ public sealed class ArchiveHost : IAsyncDisposable
         services.AddAuthentication("test").AddScheme<AuthenticationSchemeOptions, HeaderSignIn>("test", null);
         services.AddAuthorization();
         services.AddSingleton(Grants);
+        services.AddSingleton(Sender);
+        services.AddScoped<soft.square.net.WebApi.Modules.Archiving.UseCases.Explorer.CentralPlace>();
         services.AddScoped<IAuthorizationHandler, PermissionHandler>();
         services.AddScoped<ITenantContext, HeaderTenant>();
         services.AddScoped<IAccessScopes, TestAccess>();
@@ -79,6 +84,11 @@ public sealed class ArchiveHost : IAsyncDisposable
         _app.UseAuthentication();
         _app.UseAuthorization();
         RequestWorkflowRoutes.Map(_app.MapGroup("/api/archiving"));
+        var explorer = _app.MapGroup("/api/archiving/explorer");
+        soft.square.net.WebApi.Modules.Archiving.Web.Explorer.ExplorerPlace.Map(explorer);
+        soft.square.net.WebApi.Modules.Archiving.Web.Explorer.ExplorerList.Map(explorer);
+        soft.square.net.WebApi.Modules.Archiving.Web.Explorer.ExplorerChildren.Map(explorer);
+        soft.square.net.WebApi.Modules.Archiving.Web.Explorer.ExplorerCommand.Map(explorer);
         await _app.StartAsync();
 
         await InScopeAsync(async (db, _) =>
@@ -164,11 +174,12 @@ public sealed class ArchiveHost : IAsyncDisposable
             .Single(n => n.Event == happening && n.Record.EndsWith(":" + id.ToString("D"), StringComparison.Ordinal));
     }
 
-    public Task<HttpResponseMessage> SendAsync(string path, string? caller, object? body)
+    public Task<HttpResponseMessage> SendAsync(string path, string? caller, object? body, HttpMethod? method = null, string? language = null)
     {
         var client = _app.GetTestClient();
-        var request = new HttpRequestMessage(HttpMethod.Post, $"/api/archiving/{path}");
+        var request = new HttpRequestMessage(method ?? HttpMethod.Post, $"/api/archiving/{path}");
         if (caller is not null) request.Headers.Add("X-Test-User", caller);
+        if (language is not null) request.Headers.Add("Accept-Language", language);
         request.Headers.Add("X-Tenant", Tenant);
         if (body is not null) request.Content = JsonContent.Create(body);
         return client.SendAsync(request);
