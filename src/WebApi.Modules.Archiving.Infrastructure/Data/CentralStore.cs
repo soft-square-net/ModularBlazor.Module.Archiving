@@ -46,6 +46,22 @@ internal sealed class CentralStore(ArchivingDbContext db) : ICentralStore
         return (assets, total);
     }
 
+    public async Task<IReadOnlyList<(Collection Collection, int Visible)>> VisibleCollectionsAsync(string viewerTenant, CancellationToken ct)
+    {
+        var padded = " " + viewerTenant + " ";
+        // The same rule as the catalogue search (AssetAccess.CanSee, in SQL), counted per collection.
+        var counts = await db.Assets.AsNoTracking()
+            .Where(a => a.SourceTenantId == viewerTenant
+                || (a.State == AssetState.Stored
+                    && (a.Visibility == ArchiveVisibility.Organization
+                        || (a.Visibility == ArchiveVisibility.Publications && a.AllowedTenants != null && (" " + a.AllowedTenants + " ").Contains(padded)))))
+            .GroupBy(a => a.CollectionId).Select(g => new { CollectionId = g.Key, Count = g.Count() }).ToListAsync(ct);
+        if (counts.Count == 0) return [];
+        var ids = counts.Select(c => c.CollectionId).ToList();
+        var collections = await db.Collections.AsNoTracking().Where(c => ids.Contains(c.Id)).ToListAsync(ct);
+        return [.. collections.Select(c => (c, counts.First(x => x.CollectionId == c.Id).Count))];
+    }
+
     public async Task<IReadOnlyList<ArchiveAsset>> ImportingAsync(int take, CancellationToken ct) =>
         await db.Assets.Where(a => a.State == AssetState.Importing).OrderBy(a => a.DepositedAt).Take(take).ToListAsync(ct);
 

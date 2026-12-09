@@ -3,7 +3,7 @@ namespace soft.square.net.WebApi.Modules.Archiving.UseCases;
 /// <summary>The two modes the module runs in (<see cref="ArchivingOptions.Mode"/>).</summary>
 public static class ArchivingModes
 {
-    /// <summary>A publication's archive: its posts' records and snapshots (and, in the next phase, the deposits it sends to the centre).</summary>
+    /// <summary>A publication's archive: its posts' records and snapshots and the deposits it sends to the central archive.</summary>
     public const string Connector = "Connector";
 
     /// <summary>The central archive of an organization: collections, deposited assets, agreements, activity. Runs in the archive tenant.</summary>
@@ -39,6 +39,19 @@ public sealed class ArchivingOptions
 
     public string? ServiceClientSecret { get; set; }
 
+    /// <summary>
+    /// Connector mode: the tenant of the organization's central archive (the archive tenant). The connector calls it through the
+    /// gateway (<see cref="ApiBaseUrl"/>) with the signed-in user's token; the host must grant this tenant the capabilities in
+    /// <c>Tenancy:CrossTenant:Grants</c> (<c>archive.deposit</c>, <c>archive.read</c>). Empty: the publication has no central archive.
+    /// </summary>
+    public string? CentralTenant { get; set; }
+
+    /// <summary>Connector mode: the most deposits one publish event sends at once (the rest wait and are sent by "Send now").</summary>
+    public int MaxDepositsPerEvent { get; set; } = 20;
+
+    /// <summary>Connector mode: the most files one "deposit a folder" gathers.</summary>
+    public int MaxFolderFiles { get; set; } = 500;
+
     /// <summary>How long the agreements (the tenant's links, read from Organization) are kept before they are read again.</summary>
     public int AgreementCacheSeconds { get; set; } = 30;
 
@@ -46,4 +59,7 @@ public sealed class ArchivingOptions
     public int ImportStartGraceMinutes { get; set; } = 15;
 
     public bool IsCentral => string.Equals(Mode, ArchivingModes.Central, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The module runs as a publication's connector (the default mode).</summary>
+    public bool IsConnector => !IsCentral;
 }

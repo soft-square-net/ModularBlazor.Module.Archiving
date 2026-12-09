@@ -13,3 +13,9 @@ using soft.square.net.ModularBlazor.Abstractions;
 [assembly: MenuLink("agreements", "Agreements", "archiving/agreements", Parent = "archiving", Icon = "handshake", Order = 20)]
 [assembly: MenuLink("collections", "Collections", "archiving/collections", Parent = "archiving", Icon = "folders", Order = 30)]
 [assembly: MenuLink("activity", "Activity", "archiving/activity", Parent = "archiving", Icon = "history", Order = 40)]
+[assembly: MenuLink("deposits", "Deposits", "archiving/deposits", Parent = "archiving", Icon = "upload", Order = 25)]
+
+// "Deposit to central archive…" as a file handler of the platform's "open with" registry (IFileHandlers): offered by
+// Storage's explorer on any selection of files (Connector mode: the dialog says so where the archive is not one).
+[assembly: soft.square.net.ModularBlazor.Abstractions.Files.FileHandler("deposit", "Deposit to central archive…", "Module.Archiving/deposit",
+    Verb = "deposit", MimeTypes = new[] { "*/*" }, Multiple = true, Permissions = new[] { "archiving.deposit" }, Icon = "archive")]

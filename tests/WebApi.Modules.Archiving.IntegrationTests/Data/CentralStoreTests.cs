@@ -74,6 +74,20 @@ public sealed class CentralStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task Browsing_lists_only_the_collections_with_something_the_viewer_may_see()
+    {
+        await SeedAsync("acme", "acme-open.jpg", ArchiveVisibility.Organization);
+        await SeedAsync("acme", "acme-open-2.jpg", ArchiveVisibility.Organization);
+        await SeedAsync("gamma", "gamma-private.jpg", ArchiveVisibility.Owner);
+        await SeedAsync("delta", "delta-friends.jpg", ArchiveVisibility.Publications, allowed: ["beta"]);
+
+        await using var context = _db.For("central");
+        var seen = await new CentralStore(context).VisibleCollectionsAsync("beta", Ct);
+        seen.Select(c => (c.Collection.SourceTenantId, c.Visible)).Order().ShouldBe([("acme", 2), ("delta", 1)]);
+        (await new CentralStore(context).VisibleCollectionsAsync("gamma", Ct)).Select(c => (c.Collection.SourceTenantId, c.Visible)).Order().ShouldBe([("acme", 2), ("gamma", 1)]);
+    }
+
+    [Fact]
     public async Task Mappings_are_found_by_same_as_then_by_name()
     {
         await using (var context = _db.For("central"))

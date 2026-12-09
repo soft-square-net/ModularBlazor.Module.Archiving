@@ -5,6 +5,7 @@ using soft.square.net.WebApi.Contracts.Messaging;
 using soft.square.net.WebApi.Modules.Archiving.Infrastructure;
 using soft.square.net.WebApi.Modules.Archiving.UseCases;
 using soft.square.net.WebApi.Modules.Archiving.UseCases.Central;
+using soft.square.net.WebApi.Modules.Archiving.UseCases.Connector;
 using soft.square.net.WebApi.Modules.Archiving.UseCases.Events;
 
 namespace soft.square.net.WebApi.Modules.Archiving.Web.Configurations;
@@ -28,9 +29,18 @@ public static class ServiceConfigs
         services.AddScoped<TermMapper>();
         services.AddScoped<ImportSync>();
 
+        // The publication's connector (Connector mode).
+        services.AddScoped<ConnectorCaller>();
+        services.AddScoped<ConnectorGuard>();
+        services.AddScoped<ConnectorLogger>();
+        services.AddScoped<DepositService>();
+        services.AddScoped<RuleDeposits>();
+        services.AddScoped<ContentPostHandler>();
+
         // Integration event handlers, by event type pattern; the same patterns are the manifest's Subscriptions.
         services.TryAddSingleton(TimeProvider.System);
-        foreach (var type in ArchivingEvents.Subscriptions) services.AddIntegrationHandler<ContentPostHandler>(type);
+        // One handler for every pattern: the post archive first, then the deposit rules (ArchivingEventHandler).
+        foreach (var type in ArchivingEvents.Subscriptions) services.AddIntegrationHandler<ArchivingEventHandler>(type);
 
         services.AddMediatorSourceGen();
         return services;

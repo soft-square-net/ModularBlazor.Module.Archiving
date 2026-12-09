@@ -19,6 +19,10 @@
     <ProjectReference Include="..\WebApi.Modules.Archiving.Client\WebApi.Modules.Archiving.Client.csproj" Private="false" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="soft.square.net.Module.Archiving.Tests" />
+  </ItemGroup>
+
   <!-- Translations: i18n/{culture}.json as the resources "i18n/{culture}.json". Keys are the English texts. -->
   <ItemGroup>
     <Content Remove="i18n/**" />

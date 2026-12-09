@@ -1,0 +1,188 @@
+@page "/archiving/deposits"
+@inherits ArchivingPageBase
+
+@*
+  The publication's side of the Central archive (Connector mode): the deposit rules (on publish, a folder, manual), what
+  was sent and what waits ("Send now" retries the waiting ones with your sign-in), the log, and the copies made into a
+  post, with the ones whose source the archive withdrew flagged for you to review.
+*@
+
+<PageHeader Title="@L["Deposits"]" />
+
+<div class="mud-container mn-page">
+  <header class="mn-header">
+    <p class="mud-typography mud-typography-body1 mn-muted">@L["What this publication gives to the central archive, and what it took from it."]</p>
+    <div class="mn-actions">
+      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="LoadAsync" disabled="@Busy">@L["Refresh"]</button>
+      <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="SendNowAsync"
+              disabled="@(Busy || _status is not { IsConnector: true, CanDeposit: true })">@L["Send now"]</button>
+    </div>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 mn-error" role="alert">@Error</p>
+  }
+
+  @if (_status is { IsConnector: false })
+  {
+    <p class="mud-typography mud-typography-body2 mn-muted">@L["This archive does not run in Connector mode."]</p>
+  }
+  else if (_status is not null)
+  {
+    <p class="mud-typography mud-typography-body2 mn-muted">
+      @L["{0} waiting, {1} sent, {2} stored, {3} refused.", _status.Pending, _status.Sent, _status.Stored, _status.Refused]
+      @if (!_status.ServiceClientConfigured) { <span> @L["Background sending is off: deposits wait for “Send now”."]</span> }
+    </p>
+
+    <section class="mud-paper mud-elevation-1 mn-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Rules"]</h2>
+      <table class="mn-table">
+        <thead><tr><th>@L["Rule"]</th><th>@L["On"]</th><th>@L["Folder"]</th><th>@L["Licences"]</th><th>@L["Largest file"]</th><th></th></tr></thead>
+        <tbody>
+          @foreach (var r in _rules)
+          {
+            var rule = r;
+            <tr>
+              <td>@L[RuleName(rule.Kind)] @if (rule.IsDefault) { <small class="mn-muted">@L["(default)"]</small> }</td>
+              <td><input type="checkbox" checked="@rule.Enabled" disabled="@(Busy || !_status.CanManage)" @onchange="e => ToggleAsync(rule, (bool)e.Value!)" aria-label="@L["On"]" /></td>
+              <td>@(rule.FolderName ?? "—")</td>
+              <td>@(rule.Licences.Count == 0 ? L["any"].Value : string.Join(", ", rule.Licences))</td>
+              <td>@Size(rule.MaxBytes)</td>
+              <td class="mn-row-actions">
+                @if (!rule.IsDefault && _status.CanManage)
+                {
+                  <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => DeleteRuleAsync(rule.Id)" disabled="@Busy">@L["Delete"]</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+
+    <section class="mud-paper mud-elevation-1 mn-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Sent"]</h2>
+      <table class="mn-table">
+        <thead><tr><th>@L["File"]</th><th>@L["Rule"]</th><th>@L["State"]</th><th>@L["Size"]</th><th>@L["Updated"]</th><th>@L["Note"]</th></tr></thead>
+        <tbody>
+          @foreach (var d in _deposits)
+          {
+            <tr>
+              <td dir="auto">@d.FileName <small class="mn-muted">v@(d.Version)</small></td>
+              <td>@L[RuleName(d.Rule)]</td>
+              <td><span class="mn-state">@L[d.State]</span></td>
+              <td>@Size(d.Size)</td>
+              <td>@When(d.UpdatedAt)</td>
+              <td class="mn-error">@d.LastError</td>
+            </tr>
+          }
+          @if (_deposits.Count == 0) { <tr><td colspan="6" class="mn-muted">@L["Nothing sent yet."]</td></tr> }
+        </tbody>
+      </table>
+    </section>
+
+    <section class="mud-paper mud-elevation-1 mn-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Copies in posts"]</h2>
+      <table class="mn-table">
+        <thead><tr><th>@L["File"]</th><th>@L["Post"]</th><th>@L["State"]</th><th>@L["By"]</th><th></th></tr></thead>
+        <tbody>
+          @foreach (var c in _copies)
+          {
+            var copy = c;
+            <tr class="@(copy.Flagged ? "mn-selected" : null)">
+              <td dir="auto">@copy.FileName</td>
+              <td>@(copy.PostId?.ToString() ?? "—")</td>
+              <td>@L[copy.State] @if (copy.Flagged) { <strong class="mn-error"> @L["Withdrawn at source"]: @copy.FlagReason</strong> }</td>
+              <td>@copy.CreatedBy</td>
+              <td class="mn-row-actions">
+                @if (copy.Flagged)
+                {
+                  <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => DismissAsync(copy.Id)" disabled="@Busy">@L["Keep it"]</button>
+                }
+              </td>
+            </tr>
+          }
+          @if (_copies.Count == 0) { <tr><td colspan="5" class="mn-muted">@L["No copies yet."]</td></tr> }
+        </tbody>
+      </table>
+    </section>
+  }
+</div>
+
+@code {
+  private ConnectorStatus? _status;
+  private IReadOnlyList<RuleDto> _rules = [];
+  private IReadOnlyList<SentDepositDto> _deposits = [];
+  private IReadOnlyList<CopyDto> _copies = [];
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender) await LoadAsync();
+  }
+
+  internal static string RuleName(string kind) => kind switch
+  {
+    "on-publish" => "On publish: pinned files",
+    "folder" => "Files of a folder",
+    "manual" => "Manual",
+    _ => kind,
+  };
+
+  private static string Size(long? bytes)
+  {
+    if (bytes is null) return "—";
+    string[] units = ["B", "KB", "MB", "GB", "TB"];
+    double value = bytes.Value;
+    var unit = 0;
+    while (value >= 1024 && unit < units.Length - 1) { value /= 1024; unit++; }
+    return $"{value:0.#} {units[unit]}";
+  }
+
+  private async Task LoadAsync()
+  {
+    await RunAsync(async () =>
+    {
+      _status = await Api.GetConnectorStatusAsync();
+      if (!_status.IsConnector) return;
+      _rules = await Api.ListDepositRulesAsync();
+      _deposits = (await Api.ListDepositsAsync(pageSize: 50)).Deposits;
+      _copies = await Api.ListCopiesAsync();
+    });
+  }
+
+  private Task ToggleAsync(RuleDto rule, bool on) => RunAsync(async () =>
+  {
+    await Api.SaveDepositRuleAsync(new SaveRuleRequest
+    {
+      Id = rule.IsDefault ? null : rule.Id, Kind = rule.Kind, Enabled = on, FolderId = rule.FolderId, FolderName = rule.FolderName,
+      PostKinds = rule.PostKinds, Licences = rule.Licences, MaxBytes = rule.MaxBytes,
+    });
+    _rules = await Api.ListDepositRulesAsync();
+  });
+
+  private Task DeleteRuleAsync(Guid id) => RunAsync(async () =>
+  {
+    await Api.DeleteDepositRuleAsync(id);
+    _rules = await Api.ListDepositRulesAsync();
+  });
+
+  private Task SendNowAsync() => RunAsync(async () =>
+  {
+    var r = await Api.SendPendingDepositsAsync();
+    await LoadSilentlyAsync();
+    await MudTail.ToastAsync(L["Deposit: {0} sent, {1} waiting, {2} refused.", r.Sent, r.Waiting, r.Refused], r.Refused > 0 ? "warning" : "success");
+  });
+
+  private Task DismissAsync(Guid id) => RunAsync(async () =>
+  {
+    await Api.DismissCopyAsync(id);
+    _copies = await Api.ListCopiesAsync();
+  });
+
+  private async Task LoadSilentlyAsync()
+  {
+    _status = await Api.GetConnectorStatusAsync();
+    _deposits = (await Api.ListDepositsAsync(pageSize: 50)).Deposits;
+  }
+}
