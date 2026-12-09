@@ -33,6 +33,12 @@ public sealed record NoticeDto(Guid Id, string Kind, string SourceFileId, int? S
 {
     public static NoticeDto From(OwnerNotice n) => new(n.Id, n.Kind, n.SourceFileId, n.SourceVersion, n.Reason, n.State.ToString(), n.Attempts, n.LastError,
         n.CreatedAt, n.SentAt, n.Applied);
+
+    /// <summary>The code of <see cref="LastError"/> when the module knows it (<see cref="MessageCodes"/>): the screens translate it.</summary>
+    public string? LastErrorCode => MessageCodes.Of(LastError)?.Code;
+
+    /// <summary>What goes into the translated text.</summary>
+    public IReadOnlyList<string>? LastErrorArgs => MessageCodes.Of(LastError)?.Args;
 }
 
 public sealed record NoticePage(IReadOnlyList<NoticeDto> Notices, int Total, int Page, int PageSize);

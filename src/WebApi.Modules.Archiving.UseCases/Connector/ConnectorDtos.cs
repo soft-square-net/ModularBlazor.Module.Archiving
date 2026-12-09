@@ -17,12 +17,25 @@ public sealed record SentDepositDto(Guid Id, string FileId, int Version, string 
 {
     public static SentDepositDto From(SentDeposit d) => new(d.Id, d.SourceFileId, d.SourceVersion, d.FileName, d.Rule, d.PostId, d.State.ToString(), d.AssetId, d.CollectionId,
         d.Size, d.Attempts, d.LastError, d.RequestedBy, d.CreatedAt, d.UpdatedAt);
+
+    /// <summary>The code of <see cref="LastError"/> when the module knows it (<see cref="MessageCodes"/>): the screens translate it.</summary>
+    public string? LastErrorCode => MessageCodes.Of(LastError)?.Code;
+
+    /// <summary>What goes into the translated text.</summary>
+    public IReadOnlyList<string>? LastErrorArgs => MessageCodes.Of(LastError)?.Args;
 }
 
 public sealed record SentDepositPage(IReadOnlyList<SentDepositDto> Deposits, int Total, int Page, int PageSize);
 
 /// <summary>The deposit state of one file (its latest version deposited), for the Explorer's badge: "archived centrally, version N".</summary>
-public sealed record FileDepositStatus(string FileId, int Version, string State, Guid? AssetId, string? LastError);
+public sealed record FileDepositStatus(string FileId, int Version, string State, Guid? AssetId, string? LastError)
+{
+    /// <summary>The code of <see cref="LastError"/> when the module knows it (<see cref="MessageCodes"/>): the screens translate it.</summary>
+    public string? LastErrorCode => MessageCodes.Of(LastError)?.Code;
+
+    /// <summary>What goes into the translated text.</summary>
+    public IReadOnlyList<string>? LastErrorArgs => MessageCodes.Of(LastError)?.Args;
+}
 
 /// <summary>A file to deposit: its id and, when not the current one, the version.</summary>
 public sealed record DepositFileRef(Guid FileId, int? Version = null);
@@ -31,7 +44,13 @@ public sealed record DepositFileRef(Guid FileId, int? Version = null);
 public sealed record DepositFilesRequest(IReadOnlyList<DepositFileRef> Files, string? Licence = null, string? Visibility = null, IReadOnlyList<string>? AllowedTenants = null,
     bool? OriginalsOpen = null);
 
-public sealed record DepositOutcome(string FileId, string FileName, int Version, string State, string? Message, Guid? AssetId);
+public sealed record DepositOutcome(string FileId, string FileName, int Version, string State, string? Message, Guid? AssetId)
+{
+    /// <summary>The code of <see cref="Message"/> when the module knows it (<see cref="MessageCodes"/>).</summary>
+    public string? MessageCode => MessageCodes.Of(Message)?.Code;
+
+    public IReadOnlyList<string>? MessageArgs => MessageCodes.Of(Message)?.Args;
+}
 
 public sealed record DepositFilesResult(IReadOnlyList<DepositOutcome> Outcomes, int Sent, int Waiting, int Refused);
 

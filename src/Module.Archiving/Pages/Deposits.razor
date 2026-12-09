@@ -81,7 +81,7 @@
         <p class="mud-typography mud-typography-body2" data-testid="backfill-state">
           @L[_backfill.State] — @L["{0} posts, {1} files, {2} sent, {3} waiting, {4} refused, {5} skipped.", _backfill.Posts, _backfill.Files, _backfill.Sent, _backfill.Waiting, _backfill.Refused, _backfill.Skipped]
         </p>
-        @if (_backfill.LastError is not null) { <p class="mud-typography mud-typography-body2 mn-error">@_backfill.LastError</p> }
+        @if (_backfill.LastError is not null) { <p class="mud-typography mud-typography-body2 mn-error">@Msg(_backfill.LastErrorCode, _backfill.LastErrorArgs, _backfill.LastError)</p> }
         @if (_status.CanManage)
         {
           @if (_backfill.State == "Running")
@@ -111,7 +111,7 @@
               <td><span class="mn-state">@L[d.State]</span></td>
               <td>@Size(d.Size)</td>
               <td>@When(d.UpdatedAt)</td>
-              <td class="mn-error">@d.LastError</td>
+              <td class="mn-error">@Msg(d.LastErrorCode, d.LastErrorArgs, d.LastError)</td>
             </tr>
           }
           @if (_deposits.Count == 0) { <tr><td colspan="6" class="mn-muted">@L["Nothing sent yet."]</td></tr> }

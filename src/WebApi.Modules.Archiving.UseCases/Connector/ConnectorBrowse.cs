@@ -135,7 +135,31 @@ public sealed class ListCopiesHandler(IConnectorStore store, ConnectorGuard guar
 /// </summary>
 public sealed record CheckCopiesCommand : ICommand<Result<IReadOnlyList<CopyDto>>>;
 
-public sealed class CheckCopiesHandler(IConnectorStore store, ICentralClient central, IOwnStorage storage, ConnectorGuard guard, ConnectorCaller caller, ConnectorLogger log)
+/// <summary>Finishes the copies whose import Storage was running (this publication's own Storage, so the module's service client can do it too). The caller saves.</summary>
+public sealed class CopyImports(IConnectorStore store, IOwnStorage storage, ConnectorGuard guard)
+{
+    public async Task<bool> RefreshAsync(CentralCopy copy, CentralAuth auth, CancellationToken ct)
+    {
+        if (copy.State != CopyState.Importing || copy.ImportId is not { } importId || await storage.ImportAsync(importId, auth, ct) is not { } import) return false;
+        var now = guard.Now;
+        if (import.Phase == ImportPhase.Completed && import.ItemId is { } item) copy.Imported(item, now);
+        else if (import.Phase == ImportPhase.Failed) copy.Failed(import.Error ?? "The import failed.", now);
+        else return false;
+        return true;
+    }
+
+    /// <summary>Every copy still importing; true when any changed (saved).</summary>
+    public async Task<int> RefreshAllAsync(CentralAuth auth, CancellationToken ct)
+    {
+        var changed = 0;
+        foreach (var copy in await store.CopiesAsync(flaggedOnly: false, 200, ct))
+            if (await RefreshAsync(copy, auth, ct)) changed++;
+        if (changed > 0) await store.SaveAsync(ct);
+        return changed;
+    }
+}
+
+public sealed class CheckCopiesHandler(IConnectorStore store, ICentralClient central, CopyImports copyImports, ConnectorGuard guard, ConnectorCaller caller, ConnectorLogger log)
     : ICommandHandler<CheckCopiesCommand, Result<IReadOnlyList<CopyDto>>>
 {
     public async ValueTask<Result<IReadOnlyList<CopyDto>>> Handle(CheckCopiesCommand command, CancellationToken ct)
@@ -147,11 +171,7 @@ public sealed class CheckCopiesHandler(IConnectorStore store, ICentralClient cen
         var copies = await store.CopiesAsync(flaggedOnly: false, 200, ct);
         foreach (var copy in copies)
         {
-            if (copy.State == CopyState.Importing && copy.ImportId is { } importId && await storage.ImportAsync(importId, CentralAuth.Caller, ct) is { } import)
-            {
-                if (import.Phase == ImportPhase.Completed && import.ItemId is { } item) copy.Imported(item, now);
-                else if (import.Phase == ImportPhase.Failed) copy.Failed(import.Error ?? "The import failed.", now);
-            }
+            await copyImports.RefreshAsync(copy, CentralAuth.Caller, ct);
             if (copy.Flagged || copy.Reviewed) continue;
             var asset = await central.AssetAsync(copy.AssetId, ct);
             string? reason = null;

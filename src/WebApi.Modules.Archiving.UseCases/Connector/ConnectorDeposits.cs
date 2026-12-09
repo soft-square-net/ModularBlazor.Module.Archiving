@@ -102,16 +102,28 @@ public sealed class DepositFilesHandler(IConnectorStore store, IOwnStorage stora
 /// </summary>
 public sealed record SendPendingCommand(bool IncludeRefused = false, int Take = 20) : ICommand<Result<DepositFilesResult>>;
 
-public sealed class SendPendingHandler(IConnectorStore store, DepositService deposits, ConnectorGuard guard, ConnectorCaller caller, ConnectorLogger log)
+public sealed class SendPendingHandler(PendingSender sender, ConnectorGuard guard, ConnectorCaller caller)
     : ICommandHandler<SendPendingCommand, Result<DepositFilesResult>>
 {
     public async ValueTask<Result<DepositFilesResult>> Handle(SendPendingCommand command, CancellationToken ct)
     {
         if (guard.Unusable() is { } unusable) return unusable.As<DepositFilesResult>();
         if (!await caller.HoldsAsync(ArchivingPermissions.Deposit, ct)) return Result<DepositFilesResult>.Forbidden(ConnectorMessages.Denied);
-        var take = Math.Clamp(command.Take, 1, 100);
+        return DepositFilesHandler.Summary(await sender.SendAsync(CentralAuth.Caller, command.IncludeRefused, command.Take, ct));
+    }
+}
+
+/// <summary>
+/// Sends the deposits that are waiting, with the given sign-in: the signed-in user's (the staff's "Send now") or the module's service
+/// client (the background worker). Saves. A deposit the centre refuses or that cannot go yet stays for the next try.
+/// </summary>
+public sealed class PendingSender(IConnectorStore store, DepositService deposits, ConnectorGuard guard, ConnectorLogger log)
+{
+    public async Task<List<DepositOutcome>> SendAsync(CentralAuth auth, bool includeRefused, int take, CancellationToken ct)
+    {
+        take = Math.Clamp(take, 1, 100);
         var due = new List<SentDeposit>(await store.PendingAsync(take, ct));
-        if (command.IncludeRefused && due.Count < take)
+        if (includeRefused && due.Count < take)
         {
             var (refused, _) = await store.SentAsync(new DepositFilter(SentState.Refused, 0, take - due.Count), ct);
             foreach (var r in refused) { r.Requeue(guard.Now); due.Add(r); }
@@ -119,12 +131,12 @@ public sealed class SendPendingHandler(IConnectorStore store, DepositService dep
         var outcomes = new List<DepositOutcome>();
         foreach (var deposit in due)
         {
-            await deposits.SendAsync(deposit, CentralAuth.Caller, DepositOverrides.None, ct);
+            await deposits.SendAsync(deposit, auth, DepositOverrides.None, ct);
             if (deposit.State is SentState.Sent or SentState.Stored) log.Add(ConnectorKinds.Deposited, deposit.AssetId, $"{deposit.FileName} v{deposit.SourceVersion}");
             outcomes.Add(DepositFilesHandler.Outcome(deposit));
         }
         await store.SaveAsync(ct);
-        return DepositFilesHandler.Summary(outcomes);
+        return outcomes;
     }
 }
 

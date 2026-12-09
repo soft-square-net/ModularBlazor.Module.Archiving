@@ -43,6 +43,20 @@ internal sealed class KeyLocalizerFactory : IStringLocalizerFactory
     }
 }
 
+/// <summary>A localizer with a few texts (the rest is not found, so the page falls back to the key or the server's text).</summary>
+internal sealed class ArabicLocalizerFactory(Dictionary<string, string> texts) : IStringLocalizerFactory
+{
+    public IStringLocalizer Create(Type resourceSource) => new Localizer(texts);
+    public IStringLocalizer Create(string baseName, string location) => new Localizer(texts);
+
+    private sealed class Localizer(Dictionary<string, string> texts) : IStringLocalizer
+    {
+        public LocalizedString this[string name] => texts.TryGetValue(name, out var t) ? new(name, t, false) : new(name, name, true);
+        public LocalizedString this[string name, params object[] arguments] => texts.TryGetValue(name, out var t) ? new(name, string.Format(t, arguments), false) : new(name, name, true);
+        public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures) => [];
+    }
+}
+
 internal sealed class FakeDialog(string? json) : IDialogReference
 {
     public object? Closed { get; private set; }

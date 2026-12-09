@@ -15,6 +15,7 @@ public static class PlaceTexts
         ["Originals open"] = "الأصل متاح",
         ["Deposited"] = "تاريخ الإيداع",
         ["Files"] = "الملفات",
+        ["Language"] = "اللغة",
         ["Yes"] = "نعم",
         ["No"] = "لا",
         ["Choose a folder"] = "اختر مجلداً",

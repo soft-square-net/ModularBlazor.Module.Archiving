@@ -8443,6 +8443,12 @@ namespace soft.square.net.WebApi.Modules.Archiving.Client
         [System.Text.Json.Serialization.JsonPropertyName("finishedAt")]
         public System.DateTimeOffset? FinishedAt { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("lastErrorCode")]
+        public string? LastErrorCode { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("lastErrorArgs")]
+        public System.Collections.Generic.IReadOnlyList<string>? LastErrorArgs { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]
@@ -9031,6 +9037,12 @@ namespace soft.square.net.WebApi.Modules.Archiving.Client
         [System.Text.Json.Serialization.JsonPropertyName("assetId")]
         public System.Guid? AssetId { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("messageCode")]
+        public string? MessageCode { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("messageArgs")]
+        public System.Collections.Generic.IReadOnlyList<string>? MessageArgs { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]
@@ -9321,6 +9333,12 @@ namespace soft.square.net.WebApi.Modules.Archiving.Client
 
         [System.Text.Json.Serialization.JsonPropertyName("lastError")]
         public string? LastError { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("lastErrorCode")]
+        public string? LastErrorCode { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("lastErrorArgs")]
+        public System.Collections.Generic.IReadOnlyList<string>? LastErrorArgs { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
@@ -9718,6 +9736,12 @@ namespace soft.square.net.WebApi.Modules.Archiving.Client
 
         [System.Text.Json.Serialization.JsonPropertyName("applied")]
         public int Applied { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("lastErrorCode")]
+        public string? LastErrorCode { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("lastErrorArgs")]
+        public System.Collections.Generic.IReadOnlyList<string>? LastErrorArgs { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
@@ -10447,6 +10471,12 @@ namespace soft.square.net.WebApi.Modules.Archiving.Client
         [System.Text.Json.Serialization.JsonPropertyName("updatedAt")]
         [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
         public System.DateTimeOffset UpdatedAt { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("lastErrorCode")]
+        public string? LastErrorCode { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("lastErrorArgs")]
+        public System.Collections.Generic.IReadOnlyList<string>? LastErrorArgs { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 

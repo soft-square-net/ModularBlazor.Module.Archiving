@@ -110,6 +110,18 @@ public sealed class Collection : AggregateRoot<Guid>, ITenantOwned
         Touch(now);
     }
 
+    /// <summary>
+    /// Takes the use as Storage's quota tree counts it (plus what is still importing): the tree owns the figure, this only follows it.
+    /// Changes nothing (not even the revision) when it already agrees.
+    /// </summary>
+    public void AlignUsed(long usedBytes, DateTimeOffset now)
+    {
+        usedBytes = Math.Max(0, usedBytes);
+        if (usedBytes == UsedBytes) return;
+        UsedBytes = usedBytes;
+        Touch(now);
+    }
+
     private void Touch(DateTimeOffset now)
     {
         UpdatedAt = now;

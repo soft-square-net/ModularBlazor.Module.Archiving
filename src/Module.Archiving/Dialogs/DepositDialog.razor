@@ -33,7 +33,7 @@
         <li>
           <code dir="ltr">@id</code>
           @if (st is not null) { <span class="mn-state">@L[st.State]</span> }
-          @if (st?.LastError is { Length: > 0 } e) { <small class="mn-error">@e</small> }
+          @if (st?.LastError is { Length: > 0 } e) { <small class="mn-error">@Msg(st.LastErrorCode, st.LastErrorArgs, e)</small> }
         </li>
       }
     </ul>

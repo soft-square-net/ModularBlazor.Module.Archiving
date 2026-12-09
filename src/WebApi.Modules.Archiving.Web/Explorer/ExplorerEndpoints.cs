@@ -22,7 +22,7 @@ public sealed class ExplorerPlace : IEndpoint
     private static async Task<Results<Ok<PlaceInfoDto>, NotFound, ProblemHttpResult>> HandleAsync(CentralPlace place, HttpRequest request, CancellationToken ct)
     {
         var result = await place.PlaceAsync(ExplorerLanguage.Of(request), ct);
-        if (!result.IsSuccess) return result.ToProblem();
+        if (!result.IsSuccess) return result.ToProblem(ExplorerLanguage.Of(request));
         return result.Value is { } info ? TypedResults.Ok(info) : TypedResults.NotFound();
     }
 }
@@ -35,7 +35,7 @@ public sealed class ExplorerList : IEndpoint
 
     private static async Task<Results<Ok<PlaceListingDto>, ProblemHttpResult>> HandleAsync(CentralPlace place, HttpRequest request, CancellationToken ct,
         string? folderId = null, string? search = null) =>
-        (await place.ListAsync(folderId, search, ExplorerLanguage.Of(request), ct)).ToOkResult();
+        (await place.ListAsync(folderId, search, ExplorerLanguage.Of(request), ct)).ToOkResult(ExplorerLanguage.Of(request));
 }
 
 /// <summary>GET /explorer/children?folderId=: the folder tree.</summary>
@@ -55,5 +55,5 @@ public sealed class ExplorerCommand : IEndpoint
         explorer.MapPost("/command", HandleAsync).RequirePermission(ArchivingPermissions.Browse).ExcludeFromDescription().WithName("Archiving_ExplorerCommand");
 
     private static async Task<Results<Ok<PlaceCommandResultDto>, ProblemHttpResult>> HandleAsync(PlaceCommandRequestDto body, CentralPlace place, HttpRequest request, CancellationToken ct) =>
-        (await place.CommandAsync(body, ExplorerLanguage.Of(request), ct)).ToOkResult();
+        (await place.CommandAsync(body, ExplorerLanguage.Of(request), ct)).ToOkResult(ExplorerLanguage.Of(request));
 }

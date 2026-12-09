@@ -74,13 +74,36 @@ public abstract class ArchivingPageBase : ComponentBase
         _ => ex.Message,
     };
 
+    /// <summary>
+    /// A message the server worded in English, in the user's language when the module knows its code (<c>msg.{code}</c> in i18n, the arguments
+    /// as {0}, {1}); else the server's own text.
+    /// </summary>
+    protected string Msg(string? code, IEnumerable<string>? args, string? fallback)
+    {
+        if (!string.IsNullOrEmpty(code))
+        {
+            var text = L["msg." + code, [.. (args ?? []).Cast<object>()]];
+            if (!text.ResourceNotFound) return text.Value;
+        }
+        return fallback ?? "";
+    }
+
     /// <summary>The "detail" (else "title") of a problem-details response body, if it is one.</summary>
-    private static string? ProblemDetail(ArchivingApiException api)
+    private string? ProblemDetail(ArchivingApiException api)
     {
         if (string.IsNullOrWhiteSpace(api.Response) || !api.Response.TrimStart().StartsWith('{')) return null;
         try
         {
             using var json = System.Text.Json.JsonDocument.Parse(api.Response);
+            if (json.RootElement.TryGetProperty("code", out var code) && code.ValueKind == System.Text.Json.JsonValueKind.String)
+            {
+                var args = json.RootElement.TryGetProperty("args", out var list) && list.ValueKind == System.Text.Json.JsonValueKind.Array
+                    ? list.EnumerateArray().Select(a => a.GetString() ?? "").ToList() : [];
+                var detail = json.RootElement.TryGetProperty("detail", out var d) ? d.GetString() : null;
+                var translated = Msg(code.GetString(), args, null);
+                if (translated.Length > 0) return translated;
+                if (detail is { Length: > 0 }) return detail;
+            }
             foreach (var name in new[] { "detail", "title" })
                 if (json.RootElement.TryGetProperty(name, out var value) && value.GetString() is { Length: > 0 } text)
                     return text;

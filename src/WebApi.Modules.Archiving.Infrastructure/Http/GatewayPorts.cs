@@ -116,6 +116,44 @@ internal sealed class StorageGatewayPort(ArchiveGateway gateway, ILogger<Storage
         }
     }
 
+    public async Task<Result> SetCollectionQuotaAsync(Guid folderId, long? limit, CancellationToken ct)
+    {
+        if (!gateway.Configured) return Result.Unavailable("Archiving:ApiBaseUrl is not set: the archive cannot reach Storage.");
+        try
+        {
+            var http = await gateway.ClientAsync(ct);
+            using var response = await http.PutAsJsonAsync($"api/storage/collections/{folderId:D}/quota", new { limit }, Json, ct);
+            if (response.IsSuccessStatusCode) return Result.Success();
+            return (await RefusedAsync<bool>(response, "set the collection's quota")).Map();
+        }
+        catch (Exception e) when (Quiet(e, ct))
+        {
+            log.LogWarning(e, "Archiving: Storage did not answer for a collection quota.");
+            return Result.Unavailable(Unavailable);
+        }
+    }
+
+    public async Task<CollectionUsage?> CollectionUsageAsync(Guid folderId, CancellationToken ct)
+    {
+        if (!gateway.Configured) return null;
+        try
+        {
+            var http = await gateway.ClientAsync(ct);
+            using var response = await http.GetAsync($"api/storage/collections/{folderId:D}/quota", ct);
+            if (!response.IsSuccessStatusCode) return null;
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+            var r = json.RootElement;
+            long Number(string name) => r.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out var n) ? n : 0;
+            long? limit = r.TryGetProperty("limit", out var l) && l.ValueKind == JsonValueKind.Number && l.TryGetInt64(out var n2) ? n2 : null;
+            return new CollectionUsage(limit, Number("used"), Number("pending"));
+        }
+        catch (Exception e) when (Quiet(e, ct) || e is JsonException)
+        {
+            log.LogWarning(e, "Archiving: Storage did not answer for a collection's use.");
+            return null;
+        }
+    }
+
     public async Task<Result<Guid>> StartImportAsync(string ticket, Guid folderId, string name, CancellationToken ct)
     {
         if (!gateway.Configured) return Result<Guid>.Unavailable("Archiving:ApiBaseUrl is not set: the archive cannot reach Storage.");
