@@ -156,6 +156,7 @@ public sealed class CheckCopiesHandler(IConnectorStore store, ICentralClient cen
             var asset = await central.AssetAsync(copy.AssetId, ct);
             string? reason = null;
             if (asset.Status == ResultStatus.NotFound) reason = "The central archive no longer shows this file to this publication.";
+            else if (asset.IsSuccess && asset.Value.Summary.State == AssetState.Purged) reason = "Purged by the central archive: its bytes are gone.";
             else if (asset.IsSuccess && asset.Value.Summary.State == AssetState.Withdrawn)
                 reason = asset.Value.WithdrawnReason is { Length: > 0 } why ? "Withdrawn by the central archive: " + why : "Withdrawn by the central archive.";
             if (reason is not null && copy.Flag(reason, now)) log.AddSystem(ConnectorKinds.CopyFlagged, copy.AssetId, $"{copy.FileName}: {reason}");

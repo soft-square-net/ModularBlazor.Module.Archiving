@@ -8,6 +8,8 @@ using soft.square.net.WebApi.Modules.Archiving.UseCases.Central;
 using soft.square.net.WebApi.Modules.Archiving.UseCases.Connector;
 using soft.square.net.WebApi.Modules.Archiving.UseCases.Events;
 using soft.square.net.WebApi.Modules.Archiving.UseCases.Search;
+using soft.square.net.WebApi.Modules.Archiving.UseCases.Retention;
+using soft.square.net.WebApi.Modules.Archiving.Web.Requests;
 
 namespace soft.square.net.WebApi.Modules.Archiving.Web.Configurations;
 
@@ -31,6 +33,7 @@ public static class ServiceConfigs
         services.AddScoped<ImportSync>();
         services.AddScoped<AssetSearcher>();
         services.AddScoped<AssetIndexer>();
+        services.AddRequestServices();
 
         // The publication's connector (Connector mode).
         services.AddScoped<ConnectorCaller>();
@@ -39,6 +42,14 @@ public static class ServiceConfigs
         services.AddScoped<DepositService>();
         services.AddScoped<RuleDeposits>();
         services.AddScoped<ContentPostHandler>();
+
+        // Takedowns, holds, retention and purges (A8).
+        services.AddScoped<WithdrawalService>();
+        services.AddScoped<PurgeExecutor>();
+        services.AddScoped<RetentionSweep>();
+        services.AddScoped<OwnerNotices>();
+        services.AddScoped<RetentionEventHandler>();
+        services.AddHostedService<RetentionSweeper>();
 
         // Integration event handlers, by event type pattern; the same patterns are the manifest's Subscriptions.
         services.TryAddSingleton(TimeProvider.System);

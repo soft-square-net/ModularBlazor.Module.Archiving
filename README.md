@@ -27,7 +27,7 @@ docs/          clean-architecture.md: layers, dependency rules, adding a feature
 
 The module's id, route prefix and database schema are `archiving`. Its permissions: `archiving.view` (read the
 archive), `archiving.manage` (capture a missing text; policies later), and, for the next phases, `archiving.restore`,
-`archiving.purge` and `archiving.legal-hold`.
+`archiving.purge` and `archiving.legal-hold` (see "Takedowns, holds, retention and purges").
 
 ## The model
 
@@ -215,10 +215,38 @@ $env:ARCHIVING_TEST_OPENSEARCH = "http://localhost:19200"; dotnet test
 
 (without the variable those tests skip; CI starts a cluster for them). The analysis follows Module.Search's, repeated in
 `AssetIndexDefinition` because Search.Indexing is not a package.
+## Access requests (phase A7)
+
+Metadata and previews are visible organisation-wide; **originals** follow the licence: a publication's own files and open ones
+(`OriginalsOpen`) are downloadable, anything else is *asked for*. A request lives in the archive tenant (`AccessRequest`) and goes
+through two steps: the **owner** publication decides first (its connector checks `archiving.collection.manage` locally), then the
+**central unit** (`archiving.central.approve`, or `.manage`; skipped when `Archiving:RequireCentralApproval` is `false`). An approval
+is a **timed grant** for the requesting publication (`ValidFrom`/`ValidTo`): `Archiving:DefaultAccessDays` (30) unless the owner or the
+request names days, never more than `Archiving:MaxAccessDays` (365). A grant never widens who *sees* a file and stops at once when the
+owner revokes it, the time ends, or the file is withdrawn. Purge of a file (D11a) will need the same two steps.
+
+| Where | Route |
+|---|---|
+| Central (cross-tenant, `archive.read`) | `POST /central/assets/{id}/requests`, `GET /central/requests?view=mine\|incoming\|central\|all`, `GET /central/requests/{id}`, `POST .../owner-decision`, `.../central-decision`, `.../cancel`, `.../revoke` |
+| Connector (the user's rights) | `POST /connector/archive/assets/{id}/requests`, `GET /connector/requests/mine`, `/incoming`, `POST /connector/requests/{id}/decision`, `/revoke`, `/cancel` |
+
+Events: `archiving.access-requested.v1` (when asked) and `archiving.access-decided.v1` (granted, refused, cancelled or revoked). The
+**Access requests** page (`/archiving/requests`) shows each side; the explorer place offers "Request the original" where the original is closed.
+
+**Notices.** The requester's publication raises a *My work* item (`archiving:access-decided`) the first time it reads a decision (when the
+Requests page or `GET /connector/requests/mine` is loaded). There is no owner work item: the centre cannot list the approvers of
+another publication, so the owner's inbox is the page.
+
+**Workflow (Elsa) is optional.** The module declares a workflow provider for the domain `archive` (`archive.request`; actions `approve`
+and `deny`; events `awaiting` (start) and `closed` (signal); routes under `/api/archiving/workflow`) and ships the default workflow
+`archiving-access-request` (*Ask user* to the holders of `archiving.central.approve` on `collection:{id}` or `archive:central`). Nothing in
+Module.Elsa changes. To use it: list the provider (`Elsa:Providers:archive = archiving`) and grant the domain's workflow identity
+`archiving.workflow.command`. Without it the same decision is made on the Requests page. Contract tests
+(`tests/WebApi.Modules.Archiving.WorkflowTests`) run the platform's kit over these routes.
 
 ## Not yet
 
-Central: access requests and the Explorer place (see above), a background import sweeper, and a Keywords-module lookup by
+Central: the Explorer place (see above), owner work items for requests, a request dialog (the place takes the reason as a parameter), a background import sweeper, and a Keywords-module lookup by
 `sameAs` (mapping is archive-local). Organization.Contracts with A4's `LinksAsync` is not published yet, so agreements are read
 over HTTP with a local DTO.
 
@@ -226,6 +254,36 @@ Connector mode: Policies (daily retention, approval through an Elsa workflow, `a
 Content draft, the events Archiving will publish (`archiving.post-archived.v1`, `archiving.post-restored.v1`),
 Content's `content-archived.v1`, snapshots kept as files in Storage under holds, and public archive pages (in
 ContentDesigner).
+
+## Takedowns, holds, retention and purges
+
+The central archive never deletes silently. A file leaves service by **withdrawal** (kept, never served again, with a reason and where it came
+from) and its bytes leave only by a **two-step purge**. Code: `Core/RetentionAggregate`, `UseCases/Retention`, `Web/Retention`.
+
+- **Takedowns reach the centre.** Storage's `storage.file-withdrawn.v1` and `file-reinstated.v1` (a version, or every version) in a publication
+  become an `OwnerNotice` (the publication's own queue, `owner_notices`): sent to `POST /central/notices` at once when the service client is
+  accepted, otherwise kept `Pending` for the sweep or a person's "Send now" (`POST /connector/notices/send`). A takedown is never lost. The centre
+  withdraws the matching assets (origin `owner`, or `rights` for `rights-expired`) and records each in `asset_withdrawals`; the owner can only end
+  what the owner (or the rights) began, the central unit only its own (`POST /central/assets/{id}/reinstate`).
+- **Withdrawals reach the users of a file** (D13a): a withdrawn (or purged) central file flags the copies "used in a post" in each publication
+  (A6's `CentralCopy`, on its check), for the owner of the copy to decide. Integration events `archiving.asset-withdrawn.v1`,
+  `asset-reinstated.v1`, `retention-due.v1`, `purge-requested.v1` and `asset-purged.v1` go out through the outbox for Elsa and others.
+- **Legal holds** (`archiving.legal-hold`, never while acting): `POST /central/assets/{id}/holds` records a hold and places a legal hold in Storage
+  (owner `archiving`), so Storage also refuses to delete or purge the bytes; `DELETE /central/holds/{id}` releases both. A held file cannot be asked
+  for a purge, and a hold placed after a request cancels it.
+- **Retention** (`archiving.central.manage`): per collection, keep forever (the default) or N years after the last publication
+  (`PUT /central/collections/{id}/retention`). When the time is up the policy only raises a purge request. The background `RetentionSweeper`
+  (`Archiving:RetentionSweepMinutes`, default 60, 0 = off) does it per tenant, and `POST /central/retention/sweep` runs it now.
+- **Purge, two steps** (D11a, D16a): a request (`POST /central/assets/{id}/purge-requests`, `archiving.purge` with `archiving.central.manage`), then
+  the owner's approval (the publication's connector, `archiving.collection.manage`, `POST /connector/purges/{id}/approve`) and the central unit's
+  (`POST /central/purges/{id}/approve`, another person than the requester), plus a workflow's (`.../workflow-approval`) when
+  `Archiving:PurgeNeedsWorkflow` is on. With every approval in, Storage deletes the bytes for good (it refuses while any hold keeps them: the
+  request stays approved with the reason and the sweep tries again), the asset becomes `Purged` (provenance and log stay), and its bytes leave the
+  collection's quota, which counted every version until now.
+
+The service client of the archive needs `storage.lifecycle` and `storage.legal-holds` in the archive tenant (the manifest asks the host for both),
+and the right to delete on the collection folders. The page is `/archiving/retention` (the central unit's requests, holds and policies; a
+publication's own requests and notices).
 
 ## Building
 

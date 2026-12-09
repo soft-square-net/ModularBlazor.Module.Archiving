@@ -1,0 +1,170 @@
+﻿using System;
+using Microsoft.EntityFrameworkCore.Migrations;
+
+#nullable disable
+
+namespace soft.square.net.WebApi.Modules.Archiving.Infrastructure.Data.Migrations.MySql
+{
+    /// <inheritdoc />
+    public partial class AccessRequests : Migration
+    {
+        /// <inheritdoc />
+        protected override void Up(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.CreateTable(
+                name: "archiving_access_requests",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "char(36)", nullable: false),
+                    TenantId = table.Column<string>(type: "varchar(64)", maxLength: 64, nullable: false),
+                    AssetId = table.Column<Guid>(type: "char(36)", nullable: false),
+                    CollectionId = table.Column<Guid>(type: "char(36)", nullable: false),
+                    FileName = table.Column<string>(type: "varchar(300)", maxLength: 300, nullable: false),
+                    OwnerTenantId = table.Column<string>(type: "varchar(100)", maxLength: 100, nullable: false),
+                    RequesterTenantId = table.Column<string>(type: "varchar(100)", maxLength: 100, nullable: false),
+                    RequesterUserId = table.Column<string>(type: "varchar(128)", maxLength: 128, nullable: false),
+                    ActingUserId = table.Column<string>(type: "varchar(128)", maxLength: 128, nullable: true),
+                    Reason = table.Column<string>(type: "varchar(1000)", maxLength: 1000, nullable: false),
+                    RequestedDays = table.Column<int>(type: "int", nullable: true),
+                    State = table.Column<string>(type: "varchar(32)", maxLength: 32, nullable: false),
+                    OwnerStep = table.Column<string>(type: "varchar(32)", maxLength: 32, nullable: false),
+                    CentralStep = table.Column<string>(type: "varchar(32)", maxLength: 32, nullable: false),
+                    OwnerBy = table.Column<string>(type: "varchar(128)", maxLength: 128, nullable: true),
+                    OwnerAt = table.Column<DateTime>(type: "datetime(6)", nullable: true),
+                    OwnerNote = table.Column<string>(type: "varchar(1000)", maxLength: 1000, nullable: true),
+                    CentralBy = table.Column<string>(type: "varchar(128)", maxLength: 128, nullable: true),
+                    CentralAt = table.Column<DateTime>(type: "datetime(6)", nullable: true),
+                    CentralNote = table.Column<string>(type: "varchar(1000)", maxLength: 1000, nullable: true),
+                    GrantedDays = table.Column<int>(type: "int", nullable: true),
+                    ValidFrom = table.Column<DateTime>(type: "datetime(6)", nullable: true),
+                    ValidTo = table.Column<DateTime>(type: "datetime(6)", nullable: true),
+                    CreatedAt = table.Column<DateTime>(type: "datetime(6)", nullable: false),
+                    DecidedAt = table.Column<DateTime>(type: "datetime(6)", nullable: true),
+                    EndedBy = table.Column<string>(type: "varchar(128)", maxLength: 128, nullable: true),
+                    EndReason = table.Column<string>(type: "varchar(1000)", maxLength: 1000, nullable: true),
+                    Version = table.Column<long>(type: "bigint", nullable: false),
+                    RunId = table.Column<string>(type: "varchar(128)", maxLength: 128, nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_archiving_access_requests", x => x.Id);
+                })
+                .Annotation("MySQL:Charset", "utf8mb4");
+
+            migrationBuilder.CreateTable(
+                name: "archiving_request_commands",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "char(36)", nullable: false),
+                    TenantId = table.Column<string>(type: "varchar(64)", maxLength: 64, nullable: false),
+                    CommandId = table.Column<string>(type: "varchar(128)", maxLength: 128, nullable: false),
+                    RequestHash = table.Column<string>(type: "varchar(128)", maxLength: 128, nullable: false),
+                    Response = table.Column<string>(type: "varchar(2000)", maxLength: 2000, nullable: false),
+                    AppliedAt = table.Column<DateTime>(type: "datetime(6)", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_archiving_request_commands", x => x.Id);
+                })
+                .Annotation("MySQL:Charset", "utf8mb4");
+
+            migrationBuilder.CreateTable(
+                name: "archiving_request_notices",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "char(36)", nullable: false),
+                    TenantId = table.Column<string>(type: "varchar(64)", maxLength: 64, nullable: false),
+                    UserId = table.Column<string>(type: "varchar(128)", maxLength: 128, nullable: false),
+                    FileName = table.Column<string>(type: "varchar(300)", maxLength: 300, nullable: false),
+                    State = table.Column<string>(type: "varchar(20)", maxLength: 20, nullable: false),
+                    ValidTo = table.Column<DateTime>(type: "datetime(6)", nullable: true),
+                    Open = table.Column<bool>(type: "tinyint(1)", nullable: false),
+                    Sequence = table.Column<long>(type: "bigint", nullable: false),
+                    ChangedAt = table.Column<DateTime>(type: "datetime(6)", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_archiving_request_notices", x => x.Id);
+                })
+                .Annotation("MySQL:Charset", "utf8mb4");
+
+            migrationBuilder.CreateTable(
+                name: "archiving_request_occurrences",
+                columns: table => new
+                {
+                    Id = table.Column<string>(type: "varchar(64)", maxLength: 64, nullable: false),
+                    TenantId = table.Column<string>(type: "varchar(64)", maxLength: 64, nullable: false),
+                    RequestId = table.Column<Guid>(type: "char(36)", nullable: false),
+                    Event = table.Column<string>(type: "varchar(64)", maxLength: 64, nullable: false),
+                    RunId = table.Column<string>(type: "varchar(128)", maxLength: 128, nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_archiving_request_occurrences", x => x.Id);
+                })
+                .Annotation("MySQL:Charset", "utf8mb4");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_archiving_access_requests_TenantId",
+                table: "archiving_access_requests",
+                column: "TenantId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_archiving_access_requests_TenantId_AssetId_RequesterTenantId~",
+                table: "archiving_access_requests",
+                columns: new[] { "TenantId", "AssetId", "RequesterTenantId", "State" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_archiving_access_requests_TenantId_OwnerTenantId_State",
+                table: "archiving_access_requests",
+                columns: new[] { "TenantId", "OwnerTenantId", "State" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_archiving_access_requests_TenantId_State_CreatedAt",
+                table: "archiving_access_requests",
+                columns: new[] { "TenantId", "State", "CreatedAt" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_archiving_request_commands_TenantId",
+                table: "archiving_request_commands",
+                column: "TenantId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_archiving_request_commands_TenantId_CommandId",
+                table: "archiving_request_commands",
+                columns: new[] { "TenantId", "CommandId" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_archiving_request_notices_TenantId",
+                table: "archiving_request_notices",
+                column: "TenantId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_archiving_request_occurrences_TenantId",
+                table: "archiving_request_occurrences",
+                column: "TenantId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_archiving_request_occurrences_TenantId_RequestId",
+                table: "archiving_request_occurrences",
+                columns: new[] { "TenantId", "RequestId" });
+        }
+
+        /// <inheritdoc />
+        protected override void Down(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.DropTable(
+                name: "archiving_access_requests");
+
+            migrationBuilder.DropTable(
+                name: "archiving_request_commands");
+
+            migrationBuilder.DropTable(
+                name: "archiving_request_notices");
+
+            migrationBuilder.DropTable(
+                name: "archiving_request_occurrences");
+        }
+    }
+}

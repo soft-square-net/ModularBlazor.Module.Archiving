@@ -1,0 +1,204 @@
+@page "/archiving/requests"
+@inherits ArchivingPageBase
+
+@*
+  Access requests for the original of a file the publication may see but not download. Three lists, each shown where it applies:
+  "My requests" (what this publication asked, and when the access ends), "For my files" (the owner's step: approve with a number of
+  days, refuse, or end a running access) and, in the central archive itself, "Central approvals" (the second step; the same decision a
+  workflow's question can make).
+*@
+
+<PageHeader Title="@L["Access requests"]" />
+
+<div class="mud-container mn-page">
+  <header class="mn-header">
+    <p class="mud-typography mud-typography-body1 mn-muted">@L["Asking for the original of a file, and deciding who may have it, and for how long."]</p>
+    <div class="mn-actions">
+      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="LoadAsync" disabled="@Busy">@L["Refresh"]</button>
+    </div>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 mn-error" role="alert">@Error</p>
+  }
+
+  @if (_connector)
+  {
+    <section class="mud-paper mud-elevation-1 mn-card">
+      <h2 class="mud-typography mud-typography-h6">@L["My requests"]</h2>
+      <table class="mn-table">
+        <thead><tr><th>@L["File"]</th><th>@L["Reason"]</th><th>@L["State"]</th><th>@L["Until"]</th><th></th></tr></thead>
+        <tbody>
+          @foreach (var r in _mine)
+          {
+            var request = r;
+            <tr>
+              <td dir="auto">@request.FileName</td>
+              <td dir="auto">@request.Reason</td>
+              <td><span class="mn-state">@StateText(request)</span></td>
+              <td>@When(request.ValidTo)</td>
+              <td class="mn-row-actions">
+                @if (request.State == "Pending")
+                {
+                  <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => CancelAsync(request.Id)" disabled="@Busy">@L["Cancel request"]</button>
+                }
+              </td>
+            </tr>
+          }
+          @if (_mine.Count == 0) { <tr><td colspan="5" class="mn-muted">@L["No requests yet."]</td></tr> }
+        </tbody>
+      </table>
+    </section>
+
+    <section class="mud-paper mud-elevation-1 mn-card">
+      <h2 class="mud-typography mud-typography-h6">@L["For my files"]</h2>
+      <table class="mn-table">
+        <thead><tr><th>@L["File"]</th><th>@L["Asked by"]</th><th>@L["Reason"]</th><th>@L["State"]</th><th>@L["Days"]</th><th>@L["Note"]</th><th></th></tr></thead>
+        <tbody>
+          @foreach (var r in _incoming)
+          {
+            var request = r;
+            <tr>
+              <td dir="auto">@request.FileName</td>
+              <td>@request.RequesterTenantId</td>
+              <td dir="auto">@request.Reason</td>
+              <td><span class="mn-state">@StateText(request)</span></td>
+              @if (request.OwnerStep == "Pending" && request.State == "Pending")
+              {
+                <td><input type="number" min="1" class="mud-input-slot" style="width:5rem" value="@DaysOf(request)" @onchange="e => SetDays(request.Id, e.Value)" aria-label="@L["Days"]" /></td>
+                <td><input class="mud-input-slot" maxlength="500" @onchange="e => SetNote(request.Id, e.Value)" aria-label="@L["Note"]" /></td>
+                <td class="mn-row-actions">
+                  <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" @onclick="() => DecideAsync(request.Id, true)" disabled="@Busy">@L["Approve"]</button>
+                  <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => DecideAsync(request.Id, false)" disabled="@Busy">@L["Refuse"]</button>
+                </td>
+              }
+              else
+              {
+                <td>@(request.GrantedDays?.ToString() ?? "—")</td>
+                <td dir="auto">@request.OwnerNote</td>
+                <td class="mn-row-actions">
+                  @if (request.Active)
+                  {
+                    <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => RevokeAsync(request.Id)" disabled="@Busy">@L["End access"]</button>
+                  }
+                </td>
+              }
+            </tr>
+          }
+          @if (_incoming.Count == 0) { <tr><td colspan="7" class="mn-muted">@L["Nobody has asked for your files."]</td></tr> }
+        </tbody>
+      </table>
+    </section>
+  }
+
+  @if (_central)
+  {
+    <section class="mud-paper mud-elevation-1 mn-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Central approvals"]</h2>
+      <table class="mn-table">
+        <thead><tr><th>@L["File"]</th><th>@L["Asked by"]</th><th>@L["Owner"]</th><th>@L["Reason"]</th><th>@L["Days"]</th><th>@L["Note"]</th><th></th></tr></thead>
+        <tbody>
+          @foreach (var r in _waiting)
+          {
+            var request = r;
+            <tr>
+              <td dir="auto">@request.FileName</td>
+              <td>@request.RequesterTenantId</td>
+              <td>@request.OwnerTenantId</td>
+              <td dir="auto">@request.Reason</td>
+              <td>@(request.GrantedDays?.ToString() ?? "—")</td>
+              <td><input class="mud-input-slot" maxlength="500" @onchange="e => SetNote(request.Id, e.Value)" aria-label="@L["Note"]" /></td>
+              <td class="mn-row-actions">
+                <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" @onclick="() => CentralAsync(request.Id, true)" disabled="@Busy">@L["Approve"]</button>
+                <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => CentralAsync(request.Id, false)" disabled="@Busy">@L["Refuse"]</button>
+              </td>
+            </tr>
+          }
+          @if (_waiting.Count == 0) { <tr><td colspan="7" class="mn-muted">@L["Nothing waits for the central unit."]</td></tr> }
+        </tbody>
+      </table>
+    </section>
+  }
+
+  @if (_loaded && !_connector && !_central)
+  {
+    <p class="mud-typography mud-typography-body2 mn-muted">@L["Access requests need the archive to run in Connector or Central mode."]</p>
+  }
+</div>
+
+@code {
+  private bool _loaded, _connector, _central;
+  private IReadOnlyList<AccessRequestDto> _mine = [], _incoming = [], _waiting = [];
+  private readonly Dictionary<Guid, int> _days = [];
+  private readonly Dictionary<Guid, string> _notes = [];
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender) await LoadAsync();
+  }
+
+  private string StateText(AccessRequestDto r) => r.State switch
+  {
+    "Pending" when r.OwnerStep == "Pending" => L["Waiting for the owner"],
+    "Pending" => L["Waiting for the central unit"],
+    "Approved" when r.Expired => L["Ended (time is over)"],
+    "Approved" => L["Approved"],
+    "Denied" => L["Refused"],
+    "Cancelled" => L["Cancelled"],
+    "Revoked" => L["Access ended"],
+    _ => r.State,
+  };
+
+  private int DaysOf(AccessRequestDto r) => _days.TryGetValue(r.Id, out var d) ? d : r.RequestedDays ?? 30;
+
+  private void SetDays(Guid id, object? value) { if (int.TryParse(value?.ToString(), out var d) && d > 0) _days[id] = d; }
+
+  private void SetNote(Guid id, object? value) => _notes[id] = value?.ToString() ?? "";
+
+  private string? NoteOf(Guid id) => _notes.TryGetValue(id, out var n) && n.Length > 0 ? n : null;
+
+  private async Task LoadAsync()
+  {
+    await RunAsync(async () =>
+    {
+      var connector = await Api.GetConnectorStatusAsync();
+      var central = await Api.GetCentralStatusAsync();
+      _connector = connector.IsConnector;
+      _central = central.IsCentral;
+      if (_connector)
+      {
+        _mine = (await Api.MyRequestsAsync(pageSize: 50)).Requests;
+        _incoming = (await Api.IncomingRequestsAsync(pageSize: 50)).Requests;
+      }
+      if (_central) _waiting = (await Api.ListAccessRequestsAsync("central", pageSize: 50)).Requests;
+      _loaded = true;
+    });
+  }
+
+  private Task CancelAsync(Guid id) => RunAsync(async () => { await Api.CancelMyRequestAsync(id); await ReloadAsync(); });
+
+  private Task RevokeAsync(Guid id) => RunAsync(async () => { await Api.RevokeIncomingAsync(id, new RevokeBody()); await ReloadAsync(); });
+
+  private Task DecideAsync(Guid id, bool approve) => RunAsync(async () =>
+  {
+    await Api.DecideIncomingAsync(id, new OwnerDecisionBody { Approve = approve, Note = NoteOf(id), Days = approve && _days.TryGetValue(id, out var days) ? days : null });
+    await ReloadAsync();
+  });
+
+  private Task CentralAsync(Guid id, bool approve) => RunAsync(async () =>
+  {
+    await Api.CentralDecisionAsync(id, new CentralDecisionBody { Approve = approve, Note = NoteOf(id) });
+    await ReloadAsync();
+  });
+
+  private async Task ReloadAsync()
+  {
+    if (_connector)
+    {
+      _mine = (await Api.MyRequestsAsync(pageSize: 50)).Requests;
+      _incoming = (await Api.IncomingRequestsAsync(pageSize: 50)).Requests;
+    }
+    if (_central) _waiting = (await Api.ListAccessRequestsAsync("central", pageSize: 50)).Requests;
+  }
+}

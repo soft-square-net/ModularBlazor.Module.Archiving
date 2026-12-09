@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="soft.square.net.WebApi.Modules.Archiving.IntegrationTests" />
+    <InternalsVisibleTo Include="soft.square.net.WebApi.Modules.Archiving.WorkflowTests" />
   </ItemGroup>
 
 </Project>

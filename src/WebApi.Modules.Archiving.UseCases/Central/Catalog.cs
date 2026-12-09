@@ -71,7 +71,7 @@ public sealed class SearchCatalogHandler(ICentralStore store, CentralGuard guard
 public sealed record GetAssetQuery(Guid Id) : IQuery<Result<AssetDetail>>;
 
 public sealed class GetAssetHandler(ICentralStore store, CentralGuard guard, ArchiveCaller caller, AgreementResolver agreements, ImportSync imports,
-    ActivityLog log) : IQueryHandler<GetAssetQuery, Result<AssetDetail>>
+    ActivityLog log, Requests.AccessGrants grants) : IQueryHandler<GetAssetQuery, Result<AssetDetail>>
 {
     public async ValueTask<Result<AssetDetail>> Handle(GetAssetQuery query, CancellationToken ct)
     {
@@ -86,7 +86,7 @@ public sealed class GetAssetHandler(ICentralStore store, CentralGuard guard, Arc
         var changed = await imports.RefreshAsync(asset, ct);
         if (!viewer.Value.Staff) log.Add(ActivityKinds.Previewed, asset.CollectionId, asset.Id, asset.FileName, viewer.Value.AgreementId);
         if (changed || !viewer.Value.Staff) await store.SaveAsync(ct);
-        var canDownload = viewer.Value.Tenant is { } tenant ? AssetAccess.CanDownload(asset, tenant, hasReadLink: true) : asset.State == AssetState.Stored;
+        var canDownload = viewer.Value.Tenant is { } tenant ? AssetAccess.CanDownload(asset, tenant, hasReadLink: true, await grants.HasAsync(asset, tenant, ct)) : asset.State == AssetState.Stored;
         return AssetDetail.From(asset, canDownload);
     }
 }

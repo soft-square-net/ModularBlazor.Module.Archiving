@@ -11,7 +11,9 @@ public enum AssetState
     /// <summary>The import failed (see <see cref="ArchiveAsset.Failure"/>); the quota it held is given back.</summary>
     Failed,
     /// <summary>Taken out of service (a takedown, an expired licence, a decision of the owner): kept, never served again.</summary>
-    Withdrawn
+    Withdrawn,
+    /// <summary>The bytes were deleted for good after a two-step purge (A8): the provenance and the log stay.</summary>
+    Purged
 }
 
 /// <summary>
@@ -154,7 +156,7 @@ public sealed class ArchiveAsset : AggregateRoot<Guid>, ITenantOwned
     /// <summary>Storage finished the copy and verified it.</summary>
     public void Stored(Guid storageItemId, DateTimeOffset now)
     {
-        if (State == AssetState.Withdrawn) return;
+        if (State is AssetState.Withdrawn or AssetState.Purged) return;
         StorageItemId = storageItemId;
         State = AssetState.Stored;
         Failure = null;
@@ -174,7 +176,7 @@ public sealed class ArchiveAsset : AggregateRoot<Guid>, ITenantOwned
 
     public void Failed(string reason, DateTimeOffset now)
     {
-        if (State is AssetState.Stored or AssetState.Withdrawn) return;
+        if (State is AssetState.Stored or AssetState.Withdrawn or AssetState.Purged) return;
         State = AssetState.Failed;
         Failure = Clip(string.IsNullOrWhiteSpace(reason) ? "The import failed." : reason, ReasonLength);
         UpdatedAt = now;
@@ -183,10 +185,29 @@ public sealed class ArchiveAsset : AggregateRoot<Guid>, ITenantOwned
     /// <summary>Takes the item out of service: kept, never served again. Idempotent.</summary>
     public void Withdraw(string reason, DateTimeOffset now)
     {
-        if (State == AssetState.Withdrawn) return;
+        if (State is AssetState.Withdrawn or AssetState.Purged) return;
         State = AssetState.Withdrawn;
         WithdrawnReason = Clip(string.IsNullOrWhiteSpace(reason) ? "withdrawn" : reason, ReasonLength);
         WithdrawnAt = now;
+        UpdatedAt = now;
+    }
+
+    /// <summary>Ends a withdrawal: served again (stored) or importing again when the bytes never arrived. Idempotent.</summary>
+    public void Reinstate(DateTimeOffset now)
+    {
+        if (State != AssetState.Withdrawn) return;
+        State = StorageItemId is null ? AssetState.Importing : AssetState.Stored;
+        WithdrawnReason = null;
+        WithdrawnAt = null;
+        UpdatedAt = now;
+    }
+
+    /// <summary>The bytes were deleted for good (a two-step purge). Only a stored or withdrawn file can be; the record stays.</summary>
+    public void MarkPurged(DateTimeOffset now)
+    {
+        if (State == AssetState.Purged) return;
+        if (State is not (AssetState.Stored or AssetState.Withdrawn or AssetState.Failed)) throw new DomainException("A file still being imported cannot be purged.");
+        State = AssetState.Purged;
         UpdatedAt = now;
     }
 

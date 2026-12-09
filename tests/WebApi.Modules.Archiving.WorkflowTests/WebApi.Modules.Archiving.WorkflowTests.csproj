@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The platform's workflow contract kit over the archive's real workflow routes (the access request's approve, deny,
+       approvers, awaiting and closed), on a test server with SQLite. Elsa itself is not needed: the contract is the same. -->
+
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="soft.square.net.WebApi.Data" Version="$(ModularBlazorPlatformVersion)" />
+    <PackageReference Include="soft.square.net.WebApi.Workflows.Testing" Version="$(ModularBlazorPlatformVersion)" />
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="10.0.7" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.14" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\WebApi.Modules.Archiving.Infrastructure\WebApi.Modules.Archiving.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\WebApi.Modules.Archiving.UseCases\WebApi.Modules.Archiving.UseCases.csproj" />
+    <ProjectReference Include="..\..\src\WebApi.Modules.Archiving.Web\WebApi.Modules.Archiving.Web.csproj" />
+  </ItemGroup>
+
+</Project>

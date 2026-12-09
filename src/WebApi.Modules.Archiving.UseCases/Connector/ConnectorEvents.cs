@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using soft.square.net.WebApi.Contracts.Messaging;
 using soft.square.net.WebApi.Modules.Archiving.Core.ConnectorAggregate;
 using soft.square.net.WebApi.Modules.Archiving.UseCases.Events;
+using soft.square.net.WebApi.Modules.Archiving.UseCases.Retention;
 
 namespace soft.square.net.WebApi.Modules.Archiving.UseCases.Connector;
 
@@ -91,7 +92,7 @@ public sealed class RuleDeposits(IConnectorStore store, IOwnStorage storage, IMe
 /// and, in Connector mode, queue the deposits of the files a live post pins; Storage's new file versions feed the folder rules.
 /// One handler for every subscription, so the order is fixed: the archive first, the deposits after it.
 /// </summary>
-public sealed class ArchivingEventHandler(ContentPostHandler posts, RuleDeposits rules, IOptions<ArchivingOptions> options, ILogger<ArchivingEventHandler> log) : IIntegrationEventHandler
+public sealed class ArchivingEventHandler(ContentPostHandler posts, RuleDeposits rules, RetentionEventHandler takedowns, IOptions<ArchivingOptions> options, ILogger<ArchivingEventHandler> log) : IIntegrationEventHandler
 {
     public async Task HandleAsync(IntegrationEnvelope envelope, CancellationToken ct)
     {
@@ -106,6 +107,12 @@ public sealed class ArchivingEventHandler(ContentPostHandler posts, RuleDeposits
                 break;
             case ArchivingEvents.FileVersioned:
                 await Quietly(() => rules.OnFileVersionedAsync(envelope.DataAs<StorageFileData>(), ct), envelope, ct);
+                break;
+            case ArchivingEvents.FileWithdrawn:
+                await Quietly(() => takedowns.OnFileWithdrawnAsync(envelope.DataAs<StorageWithdrawalData>(), ct), envelope, ct);
+                break;
+            case ArchivingEvents.FileReinstated:
+                await Quietly(() => takedowns.OnFileReinstatedAsync(envelope.DataAs<StorageWithdrawalData>(), ct), envelope, ct);
                 break;
         }
     }

@@ -3,7 +3,7 @@
   "info": {
     "title": "Archiving",
     "description": "Archiving: a snapshot of every published post at each live change (Content's event and the public version), searchable by the newsroom.",
-    "version": "0.3.0"
+    "version": "0.4.0"
   },
   "servers": [
     {
@@ -1022,6 +1022,861 @@
         }
       }
     },
+    "/api/archiving/central/assets/{id}/requests": {
+      "post": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "Ask for the original of a file the calling publication may see but not download. A second ask while one waits returns the one that waits.",
+        "operationId": "Archiving_CreateAccessRequest",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestAccessBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessRequestDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/requests": {
+      "get": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "Access requests, newest first. A publication reads view=mine (what it asked) or view=incoming (asked for its files); the central unit's staff read view=all or view=central (waiting for the central decision).",
+        "operationId": "Archiving_ListAccessRequests",
+        "parameters": [
+          {
+            "name": "view",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/RequestState"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessRequestPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/requests/{id}": {
+      "get": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "One access request, for the publication that asked, the one that owns the file, or the central unit's staff.",
+        "operationId": "Archiving_GetAccessRequest",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessRequestDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/requests/{id}/owner-decision": {
+      "post": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "The owner (the publication that deposited the file) approves or refuses. A yes goes to the central unit when the archive asks for its decision, else it grants.",
+        "operationId": "Archiving_OwnerDecision",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnerDecisionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessRequestDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/requests/{id}/central-decision": {
+      "post": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "The central unit approves or refuses a request its owner approved. A yes starts the timed access.",
+        "operationId": "Archiving_CentralDecision",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CentralDecisionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessRequestDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/requests/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "Take back a request that still waits; only the person who asked.",
+        "operationId": "Archiving_CancelAccessRequest",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessRequestDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/requests/{id}/revoke": {
+      "post": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "End access that still runs: the file's owner, or the central unit's managers. The file stays; copies already made are the owner's to decide.",
+        "operationId": "Archiving_RevokeAccessRequest",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevokeBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessRequestDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/notices": {
+      "post": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "A publication tells the centre that a file it deposited was withdrawn, reinstated, or lost its rights: the central copies of that file (one version, or all) are withdrawn or put back. Never a delete. The caller's tenant needs an Active agreement with archive.deposit.",
+        "operationId": "Archiving_ReceiveNotice",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoticeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticeResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/assets/{id}/reinstate": {
+      "post": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "Serve a withdrawn file again. Only a withdrawal the central unit made: an owner's takedown (or an expired licence) is the owner's to end.",
+        "operationId": "Archiving_ReinstateAsset",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/holds": {
+      "get": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "The legal holds on deposited files: the ones in force by default, of one file or all.",
+        "operationId": "Archiving_ListLegalHolds",
+        "parameters": [
+          {
+            "name": "asset",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "activeOnly",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": true
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LegalHoldDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/assets/{id}/holds": {
+      "post": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "Place a legal hold on a file, for a case and a reason: the archive records it and Storage keeps the bytes. A held file cannot be purged. The same case again answers the hold that exists.",
+        "operationId": "Archiving_PlaceLegalHold",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceHoldRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegalHoldDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/holds/{id}": {
+      "delete": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "Release a legal hold (in Storage first, then here). Not available while acting as another user.",
+        "operationId": "Archiving_ReleaseLegalHold",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegalHoldDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/retention": {
+      "get": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "The retention policy of every collection: keep N years after the last publication, or forever (the default).",
+        "operationId": "Archiving_ListRetentionPolicies",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RetentionPolicyDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/collections/{id}/retention": {
+      "put": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "Set a collection's retention: keep N years after the last publication (1 to 100), or forever (no years). A policy only raises purge requests; the owner and the central unit still approve each purge.",
+        "operationId": "Archiving_SetRetentionPolicy",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetentionPolicyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetentionPolicyDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/retention/sweep": {
+      "post": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "Raise the purge requests that retention policies are due for, and finish the approved purges that did not finish.",
+        "operationId": "Archiving_RunRetentionSweep",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SweepSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/purges": {
+      "get": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "The purge requests, open ones first, with the approvals each still needs (the owner's, the central unit's and, where asked for, a workflow's).",
+        "operationId": "Archiving_ListPurgeRequests",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "asset",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurgePage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/assets/{id}/purge-requests": {
+      "post": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "Step one of a purge: ask for it, with a reason. Nothing is deleted until the owner and another person with the right approve. Refused for a held file.",
+        "operationId": "Archiving_RequestPurge",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurgeReasonRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurgeRequestDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/purges/{id}/approve": {
+      "post": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "The central unit's approval of a purge (archiving.purge with archiving.central.manage; not the person who asked for it). With the owner's approval in too, the file is purged at once.",
+        "operationId": "Archiving_ApprovePurge",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurgeRequestDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/purges/{id}/workflow-approval": {
+      "post": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "Record a workflow's (Elsa) approval where the deployment asks for one (Archiving:PurgeNeedsWorkflow).",
+        "operationId": "Archiving_ApprovePurgeByWorkflow",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurgeRequestDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/purges/{id}/reject": {
+      "post": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "Reject a purge request still waiting for approvals (the person who asked for it cancels it instead).",
+        "operationId": "Archiving_RejectPurge",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurgeReasonRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurgeRequestDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/owner/purges": {
+      "get": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "The purge requests that name the caller's publication's files, open ones first.",
+        "operationId": "Archiving_ListOwnerPurges",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PurgeRequestDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/owner/purges/{id}/approve": {
+      "post": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "The owner approves the purge of its file (the publication's connector checks archiving.collection.manage). With the central unit's approval in too, the file is purged at once.",
+        "operationId": "Archiving_OwnerApprovePurge",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurgeRequestDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/owner/purges/{id}/reject": {
+      "post": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "The owner refuses the purge of its file: the request ends.",
+        "operationId": "Archiving_OwnerRejectPurge",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnerDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurgeRequestDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/archiving/connector/status": {
       "get": {
         "tags": [
@@ -1609,6 +2464,406 @@
           }
         }
       }
+    },
+    "/api/archiving/connector/notices": {
+      "get": {
+        "tags": [
+          "Connector"
+        ],
+        "summary": "The takedown notices this publication sent (or still has to send) to the central archive, newest first.",
+        "operationId": "Archiving_ListNotices",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticePage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/connector/notices/send": {
+      "post": {
+        "tags": [
+          "Connector"
+        ],
+        "summary": "Send the takedown notices the central archive did not take yet (and try the failed ones again), with the signed-in person's own token.",
+        "operationId": "Archiving_SendNotices",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticePage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/connector/purges": {
+      "get": {
+        "tags": [
+          "Connector"
+        ],
+        "summary": "The purge requests in the central archive that name this publication's files: the owner's half of the two-step purge.",
+        "operationId": "Archiving_ListOwnPurges",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PurgeRequestDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/connector/purges/{id}/approve": {
+      "post": {
+        "tags": [
+          "Connector"
+        ],
+        "summary": "Approve the purge of one of this publication's files in the central archive.",
+        "operationId": "Archiving_ApproveOwnPurge",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurgeRequestDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/connector/purges/{id}/reject": {
+      "post": {
+        "tags": [
+          "Connector"
+        ],
+        "summary": "Refuse the purge of one of this publication's files in the central archive.",
+        "operationId": "Archiving_RejectOwnPurge",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnerDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurgeRequestDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/connector/archive/assets/{id}/requests": {
+      "post": {
+        "tags": [
+          "Connector"
+        ],
+        "summary": "Ask for the original of a central file this publication may see but not download: the owner decides first, then the central unit.",
+        "operationId": "Archiving_RequestAccess",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestAccessBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessRequestDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/connector/requests/mine": {
+      "get": {
+        "tags": [
+          "Connector"
+        ],
+        "summary": "The requests this publication made, newest first. Reading them also tells the people who asked (My work) what was decided.",
+        "operationId": "Archiving_MyRequests",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessRequestPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/connector/requests/incoming": {
+      "get": {
+        "tags": [
+          "Connector"
+        ],
+        "summary": "The requests of other publications for this publication's files: the owner's inbox.",
+        "operationId": "Archiving_IncomingRequests",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessRequestPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/connector/requests/{id}/decision": {
+      "post": {
+        "tags": [
+          "Connector"
+        ],
+        "summary": "Approve or refuse a request for one of this publication's files, with the days of access you allow.",
+        "operationId": "Archiving_DecideIncoming",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnerDecisionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessRequestDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/connector/requests/{id}/revoke": {
+      "post": {
+        "tags": [
+          "Connector"
+        ],
+        "summary": "End access that another publication still has to one of this publication's files.",
+        "operationId": "Archiving_RevokeIncoming",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevokeBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessRequestDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/connector/requests/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Connector"
+        ],
+        "summary": "Take back a request that still waits.",
+        "operationId": "Archiving_CancelMyRequest",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessRequestDto"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1662,6 +2917,212 @@
             "items": {
               "$ref": "#/components/schemas/NamedConcept"
             }
+          }
+        }
+      },
+      "AccessRequestDto": {
+        "required": [
+          "id",
+          "assetId",
+          "collectionId",
+          "fileName",
+          "ownerTenantId",
+          "requesterTenantId",
+          "requesterUserId",
+          "actingUserId",
+          "reason",
+          "requestedDays",
+          "state",
+          "ownerStep",
+          "centralStep",
+          "ownerBy",
+          "ownerAt",
+          "ownerNote",
+          "centralBy",
+          "centralAt",
+          "centralNote",
+          "grantedDays",
+          "validFrom",
+          "validTo",
+          "active",
+          "expired",
+          "createdAt",
+          "decidedAt",
+          "endedBy",
+          "endReason",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "assetId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "collectionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "ownerTenantId": {
+            "type": "string"
+          },
+          "requesterTenantId": {
+            "type": "string"
+          },
+          "requesterUserId": {
+            "type": "string"
+          },
+          "actingUserId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "requestedDays": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "state": {
+            "type": "string"
+          },
+          "ownerStep": {
+            "type": "string"
+          },
+          "centralStep": {
+            "type": "string"
+          },
+          "ownerBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ownerAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "ownerNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "centralBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "centralAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "centralNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "grantedDays": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "validFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "validTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "expired": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decidedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "endedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "endReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AccessRequestPage": {
+        "required": [
+          "requests",
+          "total",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "requests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccessRequestDto"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -2118,6 +3579,23 @@
           "assets": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "CentralDecisionBody": {
+        "required": [
+          "approve"
+        ],
+        "type": "object",
+        "properties": {
+          "approve": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -3020,6 +4498,68 @@
           }
         }
       },
+      "LegalHoldDto": {
+        "required": [
+          "id",
+          "assetId",
+          "collectionId",
+          "case",
+          "reason",
+          "inStorage",
+          "placedBy",
+          "placedAt",
+          "active",
+          "releasedAt",
+          "releasedBy"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "assetId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "collectionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "case": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "inStorage": {
+            "type": "boolean"
+          },
+          "placedBy": {
+            "type": "string"
+          },
+          "placedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "releasedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "releasedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "MappingDto": {
         "required": [
           "id",
@@ -3141,6 +4681,353 @@
           },
           "reason": {
             "type": "string"
+          }
+        }
+      },
+      "NoticeDto": {
+        "required": [
+          "id",
+          "kind",
+          "sourceFileId",
+          "sourceVersion",
+          "reason",
+          "state",
+          "attempts",
+          "lastError",
+          "createdAt",
+          "sentAt",
+          "applied"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "sourceFileId": {
+            "type": "string"
+          },
+          "sourceVersion": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "attempts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lastError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sentAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "applied": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "NoticePage": {
+        "required": [
+          "notices",
+          "total",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "notices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NoticeDto"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "NoticeRequest": {
+        "required": [
+          "kind",
+          "sourceFileId",
+          "sourceVersion",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "sourceFileId": {
+            "type": "string"
+          },
+          "sourceVersion": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "NoticeResult": {
+        "required": [
+          "applied",
+          "ignored"
+        ],
+        "type": "object",
+        "properties": {
+          "applied": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ignored": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "OwnerDecisionBody": {
+        "required": [
+          "approve"
+        ],
+        "type": "object",
+        "properties": {
+          "approve": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "days": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "OwnerDecisionRequest": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "PlaceHoldRequest": {
+        "required": [
+          "case",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "case": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "PurgePage": {
+        "required": [
+          "requests",
+          "total",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "requests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurgeRequestDto"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PurgeReasonRequest": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "PurgeRequestDto": {
+        "required": [
+          "id",
+          "assetId",
+          "collectionId",
+          "ownerTenantId",
+          "fileName",
+          "size",
+          "source",
+          "reason",
+          "state",
+          "needsWorkflow",
+          "ownerApproved",
+          "centralApproved",
+          "workflowApproved",
+          "requestedBy",
+          "requestedAt",
+          "ownerApprovedBy",
+          "centralApprovedBy",
+          "rejectedBy",
+          "rejectedReason",
+          "executedAt",
+          "failure"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "assetId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "collectionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ownerTenantId": {
+            "type": "string"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "source": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "needsWorkflow": {
+            "type": "boolean"
+          },
+          "ownerApproved": {
+            "type": "boolean"
+          },
+          "centralApproved": {
+            "type": "boolean"
+          },
+          "workflowApproved": {
+            "type": "boolean"
+          },
+          "requestedBy": {
+            "type": "string"
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ownerApprovedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "centralApprovedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rejectedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rejectedReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "executedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "failure": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -3325,6 +5212,93 @@
         "properties": {
           "name": {
             "type": "string"
+          }
+        }
+      },
+      "RequestAccessBody": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          },
+          "days": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "RequestState": {
+        "type": "integer"
+      },
+      "RetentionPolicyDto": {
+        "required": [
+          "collectionId",
+          "keepYears",
+          "enabled",
+          "setBy",
+          "setAt"
+        ],
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "keepYears": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "setBy": {
+            "type": "string"
+          },
+          "setAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "RetentionPolicyRequest": {
+        "required": [
+          "keepYears"
+        ],
+        "type": "object",
+        "properties": {
+          "keepYears": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      },
+      "RevokeBody": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -3719,6 +5693,28 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "SweepSummary": {
+        "required": [
+          "raised",
+          "purged",
+          "waiting"
+        ],
+        "type": "object",
+        "properties": {
+          "raised": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "purged": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "waiting": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },

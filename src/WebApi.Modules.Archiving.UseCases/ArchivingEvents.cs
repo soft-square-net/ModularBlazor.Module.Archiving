@@ -15,7 +15,11 @@ public static class ArchivingEvents
     /// <summary>Storage's event for a new file version: a folder rule of the connector reacts to it.</summary>
     public const string FileVersioned = "storage.file-versioned.v1";
 
-    public static IReadOnlyList<string> Subscriptions { get; } = [PostPublished, PostUpdated, PostUnpublished, FileVersioned];
+    /// <summary>Storage's takedown pair: a file this publication deposited was withdrawn or reinstated, and the central archive must hear of it (A8).</summary>
+    public const string FileWithdrawn = "storage.file-withdrawn.v1";
+    public const string FileReinstated = "storage.file-reinstated.v1";
+
+    public static IReadOnlyList<string> Subscriptions { get; } = [PostPublished, PostUpdated, PostUnpublished, FileVersioned, FileWithdrawn, FileReinstated];
 
     /// <summary>The events the post archive (<c>ContentPostHandler</c>) handles.</summary>
     public static IReadOnlyList<string> PostEvents { get; } = [PostPublished, PostUpdated, PostUnpublished];
