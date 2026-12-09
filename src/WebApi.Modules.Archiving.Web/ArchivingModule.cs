@@ -36,6 +36,9 @@ public sealed class ArchivingModule : IRuntimeModule
             // Connector mode: the central archive's tenant (empty: this publication has none) and how many deposits one publish event sends at once.
             ["Archiving:CentralTenant"] = "",
             ["Archiving:MaxDepositsPerEvent"] = "20",
+            // Central mode: a purge also needs a workflow's approval; how often (minutes) the retention sweep runs (0: off).
+            ["Archiving:PurgeNeedsWorkflow"] = "false",
+            ["Archiving:RetentionSweepMinutes"] = "60",
             // Access requests (central mode): the central unit decides after the owner; days of access when none is chosen, and the most one request gets.
             ["Archiving:RequireCentralApproval"] = "true",
             ["Archiving:DefaultAccessDays"] = "30",
@@ -43,7 +46,7 @@ public sealed class ArchivingModule : IRuntimeModule
         },
         Permissions = ArchivingPermissions.All,
         // The central archive imports files into its own Storage: the host grants the service client storage.lifecycle in each tenant (when a client id is set).
-        ServiceClient = new ServiceClientRights("Archiving:ServiceClientId", ["storage.lifecycle"]),
+        ServiceClient = new ServiceClientRights("Archiving:ServiceClientId", ["storage.lifecycle", "storage.legal-holds"]),
         // Access requests (A7): the central step as a workflow of the domain "archive" (the host lists it: Elsa:Providers:archive = archiving), and the
         // publication's My work item about a decision.
         Workflows = RequestWorkflowDeclaration.Declared,

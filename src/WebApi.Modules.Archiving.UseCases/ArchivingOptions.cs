@@ -58,6 +58,14 @@ public sealed class ArchivingOptions
     /// <summary>A deposit whose import never started (a crash between the two writes) is given up after this many minutes.</summary>
     public int ImportStartGraceMinutes { get; set; } = 15;
 
+    /// <summary>Central mode: a purge also needs a workflow's approval (Elsa), recorded by <c>POST /central/purges/{id}/workflow-approval</c>. Off: the owner's and the central unit's approvals are enough.</summary>
+    public bool PurgeNeedsWorkflow { get; set; }
+
+    /// <summary>Central mode: the most purge requests one retention sweep raises, and the most approved purges it carries out.</summary>
+    public int MaxPurgesPerSweep { get; set; } = 50;
+
+    /// <summary>How often the retention sweep runs (minutes); 0 turns the background sweep off (the staff can still run it from the Retention page).</summary>
+    public int RetentionSweepMinutes { get; set; } = 60;
     /// <summary>
     /// Access requests (D5a): does the central unit decide after the owner? On (default): the owner's yes goes to the central unit, and the
     /// grant starts only after its yes (with Elsa listed for the domain <c>archive</c>, a workflow asks the central approvers). Off: the owner's yes grants.

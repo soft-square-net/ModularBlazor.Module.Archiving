@@ -3,6 +3,7 @@ using Central = soft.square.net.WebApi.Modules.Archiving.Web.Central;
 using ConnectorRoutes = soft.square.net.WebApi.Modules.Archiving.Web.Connector;
 using RequestRoutes = soft.square.net.WebApi.Modules.Archiving.Web.Requests;
 using Records = soft.square.net.WebApi.Modules.Archiving.Web.Records;
+using Retention = soft.square.net.WebApi.Modules.Archiving.Web.Retention;
 
 namespace soft.square.net.WebApi.Modules.Archiving.Web;
 
@@ -48,6 +49,24 @@ public sealed class ArchivingRoutes : ICarterModule
         RequestRoutes.CancelAccessRequest.Map(central);
         RequestRoutes.RevokeAccessRequest.Map(central);
 
+        // Takedowns, holds, retention and purges (A8).
+        Retention.ReceiveNotice.Map(central);
+        Retention.ReinstateAsset.Map(central);
+        Retention.ListHolds.Map(central);
+        Retention.PlaceHold.Map(central);
+        Retention.ReleaseHold.Map(central);
+        Retention.ListPolicies.Map(central);
+        Retention.SetPolicy.Map(central);
+        Retention.RunSweep.Map(central);
+        Retention.ListPurgeRequests.Map(central);
+        Retention.RequestPurge.Map(central);
+        Retention.ApprovePurge.Map(central);
+        Retention.ApprovePurgeByWorkflow.Map(central);
+        Retention.RejectPurge.Map(central);
+        Retention.ListOwnerPurges.Map(central);
+        Retention.OwnerApprovePurge.Map(central);
+        Retention.OwnerRejectPurge.Map(central);
+
         // The publication's connector to the central archive (Archiving:Mode = Connector, the default): every endpoint answers 404 in the archive's own tenant.
         var connector = app.MapGroup("/connector").WithTags("Connector").AddEndpointFilter<ArchivingProblemsFilter>();
         ConnectorRoutes.Status.Map(connector);
@@ -67,6 +86,11 @@ public sealed class ArchivingRoutes : ICarterModule
         ConnectorRoutes.ListCopies.Map(connector);
         ConnectorRoutes.CheckCopies.Map(connector);
         ConnectorRoutes.DismissCopy.Map(connector);
+        Retention.ListNotices.Map(connector);
+        Retention.SendNotices.Map(connector);
+        Retention.ListOwnPurges.Map(connector);
+        Retention.ApproveOwnPurge.Map(connector);
+        Retention.RejectOwnPurge.Map(connector);
         RequestRoutes.RequestAccess.Map(connector);
         RequestRoutes.MyRequests.Map(connector);
         RequestRoutes.IncomingRequests.Map(connector);
