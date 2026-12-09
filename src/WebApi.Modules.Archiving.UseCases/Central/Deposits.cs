@@ -70,6 +70,8 @@ public sealed class DepositHandler(ICentralStore store, CentralGuard guard, Arch
             var folder = await storage.EnsureCollectionFolderAsync(FolderName(collection), ct);
             if (!folder.IsSuccess) return folder.As<DepositResult>();
             collection.BindFolder(folder.Value, now);
+            // The limit lives in Storage's quota tree: a node for the new folder (best effort: the sync repeats it when Storage is slow).
+            if (collection.QuotaBytes is not null) await storage.SetCollectionQuotaAsync(folder.Value, collection.QuotaBytes, ct);
         }
 
         if (!collection.Reserve(request.Size, now))

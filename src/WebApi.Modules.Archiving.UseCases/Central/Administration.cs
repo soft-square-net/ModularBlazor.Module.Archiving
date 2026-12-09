@@ -66,19 +66,35 @@ public sealed class RenameCollectionHandler(ICentralStore store, CentralGuard gu
 /// </summary>
 public sealed record SyncCommand : ICommand<Result<SyncResult>>;
 
-public sealed class SyncHandler(ICentralStore store, CentralGuard guard, ArchiveCaller caller, AgreementResolver agreements, ImportSync imports, ActivityLog log)
+public sealed class SyncHandler(ICentralStore store, CentralGuard guard, ArchiveCaller caller, CentralSync sync)
     : ICommandHandler<SyncCommand, Result<SyncResult>>
 {
     public async ValueTask<Result<SyncResult>> Handle(SyncCommand command, CancellationToken ct)
     {
         if (guard.NotCentral() is { } notCentral) return notCentral.As<SyncResult>();
         if (!await caller.HoldsAsync(ArchivingPermissions.CentralManage, ct)) return Result<SyncResult>.Forbidden(CentralMessages.Denied);
+        var result = await sync.RunAsync(ct);
+        await store.SaveAsync(ct);
+        return result;
+    }
+}
 
+/// <summary>
+/// The work of a sync, without the caller: <see cref="SyncHandler"/> (the staff's button) and the background worker both run it. Brings the
+/// collections in line with the agreements (a link's quota change reaches the collection at once), finishes the imports Storage ran,
+/// and makes Storage's quota tree the owner of the quota (D18a): the collection's limit is pushed to its node there and its use is read back
+/// (what Storage holds plus the deposits still importing). The caller saves.
+/// </summary>
+public sealed class CentralSync(ICentralStore store, CentralGuard guard, AgreementResolver agreements, ImportSync imports, IArchiveStorage storage, ActivityLog log)
+{
+    public async Task<SyncResult> RunAsync(CancellationToken ct)
+    {
         var now = guard.Now;
         int changed = 0, frozen = 0;
         var all = await agreements.AllAsync(ct);
+        var collections = await store.CollectionsAsync(ct);
         if (all is not null)
-            foreach (var collection in (await store.CollectionsAsync(ct)).Where(c => !c.SourceTenantId.StartsWith(LegacyCollections.Prefix, StringComparison.Ordinal)))
+            foreach (var collection in collections.Where(c => !c.SourceTenantId.StartsWith(LegacyCollections.Prefix, StringComparison.Ordinal)))
             {
                 var links = all.Where(a => string.Equals(a.FromTenant, collection.SourceTenantId, StringComparison.OrdinalIgnoreCase)).ToList();
                 var current = links.Where(a => a.Allows(Agreement.ArchiveDeposit) || a.Allows(Agreement.ArchiveRead))
@@ -101,6 +117,7 @@ public sealed class SyncHandler(ICentralStore store, CentralGuard guard, Archive
             }
 
         int stored = 0, failed = 0, waiting = 0;
+        var stillImporting = new List<ArchiveAsset>();
         foreach (var asset in await store.ImportingAsync(200, ct))
         {
             await imports.RefreshAsync(asset, ct);
@@ -108,11 +125,31 @@ public sealed class SyncHandler(ICentralStore store, CentralGuard guard, Archive
             {
                 case AssetState.Stored: stored++; break;
                 case AssetState.Failed: failed++; break;
-                default: waiting++; break;
+                default: waiting++; stillImporting.Add(asset); break;
             }
         }
-        await store.SaveAsync(ct);
+
+        await MirrorQuotasAsync(collections, stillImporting, now, ct);
         return new SyncResult(changed, frozen, stored, failed, waiting);
+    }
+
+    /// <summary>
+    /// For each collection with a folder: the limit goes to its node in Storage's quota tree when that differs, and the collection's use
+    /// becomes what Storage counts plus the bytes of its deposits still importing. Storage not answering leaves the collection as it is.
+    /// More than 200 importing assets: the ones not looked at yet are added by the next run (the use is aligned only when all are known).
+    /// </summary>
+    private async Task MirrorQuotasAsync(IReadOnlyList<Collection> collections, List<ArchiveAsset> stillImporting, DateTimeOffset now, CancellationToken ct)
+    {
+        var importingBytes = stillImporting.GroupBy(a => a.CollectionId).ToDictionary(g => g.Key, g => g.Sum(a => a.Size));
+        foreach (var collection in collections.Where(c => c.FolderId is not null && !c.SourceTenantId.StartsWith(LegacyCollections.Prefix, StringComparison.Ordinal)))
+        {
+            var folder = collection.FolderId!.Value;
+            var usage = await storage.CollectionUsageAsync(folder, ct);
+            if (usage is null) continue;
+            if (usage.Limit != collection.QuotaBytes && (await storage.SetCollectionQuotaAsync(folder, collection.QuotaBytes, ct)).IsSuccess)
+                log.AddSystem(ActivityKinds.CollectionChanged, collection.Id, null, "quota in Storage's quota tree");
+            collection.AlignUsed(usage.Used + usage.Pending + importingBytes.GetValueOrDefault(collection.Id), now);
+        }
     }
 }
 

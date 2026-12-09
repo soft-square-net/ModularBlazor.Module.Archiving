@@ -32,6 +32,9 @@ public static class ServiceConfigs
         services.AddScoped<ActivityLog>();
         services.AddScoped<TermMapper>();
         services.AddScoped<ImportSync>();
+        services.AddScoped<CentralSync>();
+        services.AddScoped<PendingSender>();
+        services.AddScoped<CopyImports>();
         services.AddScoped<AssetSearcher>();
         services.AddScoped<AssetIndexer>();
         services.AddRequestServices();
@@ -53,6 +56,7 @@ public static class ServiceConfigs
         services.AddScoped<OwnerNotices>();
         services.AddScoped<RetentionEventHandler>();
         services.AddHostedService<RetentionSweeper>();
+        services.AddHostedService<SyncWorker>();
 
         // Integration event handlers, by event type pattern; the same patterns are the manifest's Subscriptions.
         services.TryAddSingleton(TimeProvider.System);

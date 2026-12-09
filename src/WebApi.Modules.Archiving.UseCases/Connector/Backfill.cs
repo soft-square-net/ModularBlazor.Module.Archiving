@@ -12,6 +12,12 @@ public sealed record BackfillDto(Guid Id, string State, int CursorPostId, bool I
     public static BackfillDto From(BackfillJob j) => new(j.Id, j.State.ToString(), j.CursorPostId, j.IncludeFolders, j.FoldersDone, j.Posts, j.Files, j.Queued, j.Sent, j.Waiting,
         j.Refused, j.Skipped, j.LastError, j.StartedBy, j.StartedAt, j.UpdatedAt, j.FinishedAt);
 
+    /// <summary>The code of <see cref="LastError"/> when the module knows it (<see cref="MessageCodes"/>): the screens translate it.</summary>
+    public string? LastErrorCode => MessageCodes.Of(LastError)?.Code;
+
+    /// <summary>What goes into the translated text.</summary>
+    public IReadOnlyList<string>? LastErrorArgs => MessageCodes.Of(LastError)?.Args;
+
     /// <summary>The answer when this publication never started a backfill.</summary>
     public static BackfillDto None { get; } = new(Guid.Empty, "None", 0, false, true, 0, 0, 0, 0, 0, 0, 0, null, "", default, default, null);
 }

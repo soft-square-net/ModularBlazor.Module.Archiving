@@ -31,4 +31,5 @@ public sealed record PlaceToastDto(string Text, string Kind);
 /// <summary>The user is asked first (a dialog of a module); the explorer sends the same command again with the answer as <c>args</c>.</summary>
 public sealed record PlaceAskDto(string Dialog, object? Parameters, string? Title);
 
-public sealed record PlaceCommandResultDto(bool? Refresh = null, string? Open = null, PlaceToastDto? Toast = null, PlaceAskDto? Ask = null);
+/// <summary><see cref="Open"/> is the first link; <see cref="Opens"/> every link when several files were chosen (a Storage that does not know it opens the first).</summary>
+public sealed record PlaceCommandResultDto(bool? Refresh = null, string? Open = null, PlaceToastDto? Toast = null, PlaceAskDto? Ask = null, IReadOnlyList<string>? Opens = null);

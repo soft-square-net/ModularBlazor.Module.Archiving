@@ -152,6 +152,39 @@ public class CentralPlaceTests
         var result = await _place.CommandAsync(Cmd(command, Open), "en", Ct);
 
         result.Value.Open.ShouldBe("https://s3.test/x?sig=1");
+        result.Value.Opens.ShouldBe(["https://s3.test/x?sig=1"]);
+    }
+
+    [Fact]
+    public async Task SeveralSelectedFilesAllGetTheirLinks()
+    {
+        var second = Guid.Parse("aaaaaaaa-0000-0000-0000-0000000000a2");
+        _sender.Send(Arg.Is<DownloadAssetCommand>(c => c.AssetId == Open), Arg.Any<CancellationToken>())
+            .Returns(Result<DownloadGrant>.Success(new DownloadGrant("https://s3.test/1", DateTimeOffset.UtcNow.AddMinutes(5), "a.jpg")));
+        _sender.Send(Arg.Is<DownloadAssetCommand>(c => c.AssetId == second), Arg.Any<CancellationToken>())
+            .Returns(Result<DownloadGrant>.Success(new DownloadGrant("https://s3.test/2", DateTimeOffset.UtcNow.AddMinutes(5), "b.jpg")));
+        var request = new PlaceCommandRequestDto(CentralPlace.Download, null,
+            [new PlaceItemRefDto(Id("a:", Open), "a.jpg", "file"), new PlaceItemRefDto(Id("a:", second), "b.jpg", "file")], null);
+
+        var result = (await _place.CommandAsync(request, "en", Ct)).Value;
+
+        result.Open.ShouldBe("https://s3.test/1");
+        result.Opens.ShouldBe(["https://s3.test/1", "https://s3.test/2"]);
+    }
+
+    [Fact]
+    public async Task OneRefusedFileOfSeveralOpensNothing()
+    {
+        var second = Guid.Parse("aaaaaaaa-0000-0000-0000-0000000000a2");
+        _sender.Send(Arg.Is<DownloadAssetCommand>(c => c.AssetId == Open), Arg.Any<CancellationToken>())
+            .Returns(Result<DownloadGrant>.Success(new DownloadGrant("https://s3.test/1", DateTimeOffset.UtcNow.AddMinutes(5), "a.jpg")));
+        _sender.Send(Arg.Is<DownloadAssetCommand>(c => c.AssetId == second), Arg.Any<CancellationToken>()).Returns(Result<DownloadGrant>.Forbidden("Not open to this publication."));
+        var request = new PlaceCommandRequestDto(CentralPlace.Open, null,
+            [new PlaceItemRefDto(Id("a:", Open), "a.jpg", "file"), new PlaceItemRefDto(Id("a:", second), "b.jpg", "file")], null);
+
+        var result = await _place.CommandAsync(request, "en", Ct);
+
+        result.Status.ShouldBe(ResultStatus.Forbidden);
     }
 
     [Fact]

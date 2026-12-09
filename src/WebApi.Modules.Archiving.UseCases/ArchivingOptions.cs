@@ -84,6 +84,13 @@ public sealed class ArchivingOptions
     /// <summary>Central mode: the most purge requests one retention sweep raises, and the most approved purges it carries out.</summary>
     public int MaxPurgesPerSweep { get; set; } = 50;
 
+    /// <summary>
+    /// How often the background sync runs (minutes; 0 turns it off): in the central archive it applies the agreements' changes (a link's quota),
+    /// finishes imports and follows Storage's quota counters; in a publication it sends the deposits that wait and finishes copies (the module's
+    /// service client, once the platform issues it a token the centre accepts; until then they wait for "Send now").
+    /// </summary>
+    public int SyncMinutes { get; set; } = 5;
+
     /// <summary>How often the retention sweep runs (minutes); 0 turns the background sweep off (the staff can still run it from the Retention page).</summary>
     public int RetentionSweepMinutes { get; set; } = 60;
     /// <summary>

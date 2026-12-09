@@ -91,6 +91,12 @@ public interface IArchiveStorage
     /// <summary>The collection's folder (<c>POST /api/storage/collections</c>); an existing one with this name is reused.</summary>
     Task<Result<Guid>> EnsureCollectionFolderAsync(string name, CancellationToken ct);
 
+    /// <summary>Sets the byte limit of the collection's quota node in Storage's quota tree (<c>PUT /api/storage/collections/{id}/quota</c>); null: no limit.</summary>
+    Task<Result> SetCollectionQuotaAsync(Guid folderId, long? limit, CancellationToken ct);
+
+    /// <summary>The collection's limit and use as the quota tree counts them (<c>GET /api/storage/collections/{id}/quota</c>); null when Storage cannot say.</summary>
+    Task<CollectionUsage?> CollectionUsageAsync(Guid folderId, CancellationToken ct);
+
     /// <summary>Starts importing the ticket's file version into the folder (<c>POST /api/storage/imports</c>).</summary>
     Task<Result<Guid>> StartImportAsync(string ticket, Guid folderId, string name, CancellationToken ct);
 
@@ -103,6 +109,9 @@ public interface IArchiveStorage
     /// <summary>A ticket for the stored file that <paramref name="forTenant"/> alone can redeem (<c>POST /api/storage/items/{id}/export-ticket</c>).</summary>
     Task<Result<Connector.CopyTicket>> ExportTicketAsync(Guid itemId, string forTenant, CancellationToken ct);
 }
+
+/// <summary>A collection's node in Storage's quota tree: its limit (null: none) and the bytes its folder holds, counted and reserved.</summary>
+public sealed record CollectionUsage(long? Limit, long Used, long Pending);
 
 public enum ImportPhase { Pending, Running, Completed, Failed }
 

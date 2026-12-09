@@ -111,6 +111,7 @@ public sealed class CentralPlace(ISender sender)
         if (title is not null) rows.Add(new(PlaceTexts.Get(language, "Title"), title));
         rows.Add(new(PlaceTexts.Get(language, "Publication"), a.SourceTenantId));
         rows.Add(new(PlaceTexts.Get(language, "Licence"), a.Licence ?? "—"));
+        if (!string.IsNullOrWhiteSpace(a.Language)) rows.Add(new(PlaceTexts.Get(language, "Language"), a.Language));
         rows.Add(new(PlaceTexts.Get(language, "Visibility"), PlaceTexts.Get(language, a.Visibility)));
         rows.Add(new(PlaceTexts.Get(language, "Originals open"), PlaceTexts.Get(language, a.OriginalsOpen ? "Yes" : "No")));
         rows.Add(new(PlaceTexts.Get(language, "Deposited"), a.DepositedAt.ToString("yyyy-MM-dd")));
@@ -130,15 +131,15 @@ public sealed class CentralPlace(ISender sender)
             case Open:
             case Download:
             {
-                string? url = null;
+                // Every selected file gets its link (all or none: a refusal on one says so, and nothing opens); the explorer opens one window each.
+                var urls = new List<string>();
                 foreach (var id in assets)
                 {
                     var grant = await sender.Send(new DownloadAssetCommand(id), ct);
                     if (!grant.IsSuccess) return grant.As<PlaceCommandResultDto>();
-                    // The browser lets one window open per click: the first file opens, as a link of a toast could not carry the rest.
-                    url ??= grant.Value.Url;
+                    urls.Add(grant.Value.Url);
                 }
-                return new PlaceCommandResultDto(Open: url);
+                return new PlaceCommandResultDto(Open: urls[0], Opens: urls);
             }
             case RequestAccess:
             {

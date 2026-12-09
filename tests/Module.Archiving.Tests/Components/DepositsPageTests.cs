@@ -1,4 +1,6 @@
 using Bunit;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using soft.square.net.Module.Archiving.Pages;
 
 namespace soft.square.net.Module.Archiving.Tests.Components;
@@ -27,6 +29,21 @@ public class DepositsPageTests : ComponentTestBase
         cut.Markup.ShouldContain("flagged.jpg");
         cut.Markup.ShouldContain("rights withdrawn");
         cut.Markup.ShouldContain("Background sending is off");
+    }
+
+    [Fact]
+    public void A_refusal_the_server_coded_shows_in_the_users_language()
+    {
+        Seed();
+        Gateway.Answers["/connector/deposits"] = Gateway.Answers["/connector/deposits"].Replace("centre unreachable", "No active agreement between this publication and the central archive allows this.")
+            .Replace("\"requestedBy\"", "\"lastErrorCode\":\"central.no-agreement\",\"lastErrorArgs\":[],\"requestedBy\"");
+        Services.AddSingleton<IStringLocalizerFactory>(new ArabicLocalizerFactory(new() { ["msg.central.no-agreement"] = "لا توجد اتفاقية فعّالة" }));
+
+        var cut = Render<Deposits>();
+
+        cut.WaitForAssertion(() => cut.Markup.ShouldContain("queued.jpg"));
+        cut.Markup.ShouldContain("لا توجد اتفاقية فعّالة");
+        cut.Markup.ShouldNotContain("No active agreement between");
     }
 
     [Fact]
