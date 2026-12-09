@@ -36,7 +36,7 @@ public sealed record SearchCatalogQuery(string? Text, Guid? CollectionId, string
     int Page = 1, int PageSize = 20) : IQuery<Result<AssetPage>>;
 
 public sealed class SearchCatalogHandler(ICentralStore store, CentralGuard guard, ArchiveCaller caller, AgreementResolver agreements, ActivityLog log,
-    IOptions<ArchivingOptions> options) : IQueryHandler<SearchCatalogQuery, Result<AssetPage>>
+    IOptions<ArchivingOptions> options, Search.AssetSearcher searcher) : IQueryHandler<SearchCatalogQuery, Result<AssetPage>>
 {
     public async ValueTask<Result<AssetPage>> Handle(SearchCatalogQuery query, CancellationToken ct)
     {
@@ -50,7 +50,8 @@ public sealed class SearchCatalogHandler(ICentralStore store, CentralGuard guard
         if (text.Length == 1) return Result<AssetPage>.Invalid(new ValidationError("Search for at least 2 characters."));
         var filter = new AssetFilter(text.Length == 0 ? null : text, query.CollectionId, Blank(query.Licence), Blank(query.ContentType), Blank(query.Language),
             query.State, viewer.Value.Tenant, (page - 1) * size, size);
-        var (assets, total) = await store.SearchAssetsAsync(filter, ct);
+        // The index when there is one (ranked), else SQL; either way the database decides what the viewer may see (see AssetSearcher).
+        var (assets, total) = await searcher.SearchAsync(filter, ct);
 
         // The store trims in SQL; the rule is applied again here, so a mistake in one cannot show a file the other would hide.
         if (viewer.Value.Tenant is { } tenant)

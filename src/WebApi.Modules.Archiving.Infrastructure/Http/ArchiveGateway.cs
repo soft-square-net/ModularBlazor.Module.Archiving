@@ -24,11 +24,12 @@ internal sealed class ArchiveGateway(IHttpClientFactory clients, IHttpContextAcc
 
     public string? TenantId => tenant.TenantId;
 
-    public async Task<HttpClient> ClientAsync(CancellationToken ct)
+    /// <param name="asCaller">Carry the caller's own token even when the service client is configured: for the modules that act for the user (Ai reads the file as the curator and needs their <c>ai.use</c>).</param>
+    public async Task<HttpClient> ClientAsync(CancellationToken ct, bool asCaller = false)
     {
         var http = clients.CreateClient(ClientName);
         http.BaseAddress = new Uri(options.Value.ApiBaseUrl!.TrimEnd('/') + "/");
-        if (await service.GetAsync(ct) is { } token) http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        if (!asCaller && await service.GetAsync(ct) is { } token) http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         else if (!tenant.IsCrossTenant && accessor.HttpContext?.Request.Headers.Authorization.ToString() is { Length: > 0 } authorization)
             http.DefaultRequestHeaders.TryAddWithoutValidation("Authorization", authorization);
         if (TenantId is { } id) http.DefaultRequestHeaders.TryAddWithoutValidation(TenancyNames.Header, id);

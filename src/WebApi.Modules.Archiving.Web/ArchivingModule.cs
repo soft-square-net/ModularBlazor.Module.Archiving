@@ -36,6 +36,9 @@ public sealed class ArchivingModule : IRuntimeModule
             // Connector mode: the central archive's tenant (empty: this publication has none) and how many deposits one publish event sends at once.
             ["Archiving:CentralTenant"] = "",
             ["Archiving:MaxDepositsPerEvent"] = "20",
+            // Central mode: the archive's OpenSearch (empty: the catalogue is searched in SQL) and the prefix of its index names.
+            ["Archiving:OpenSearchUrl"] = "",
+            ["Archiving:SearchIndexPrefix"] = "mb-archive",
             // Central mode: a purge also needs a workflow's approval; how often (minutes) the retention sweep runs (0: off).
             ["Archiving:PurgeNeedsWorkflow"] = "false",
             ["Archiving:RetentionSweepMinutes"] = "60",

@@ -7,6 +7,7 @@ using soft.square.net.WebApi.Modules.Archiving.UseCases;
 using soft.square.net.WebApi.Modules.Archiving.UseCases.Central;
 using soft.square.net.WebApi.Modules.Archiving.UseCases.Connector;
 using soft.square.net.WebApi.Modules.Archiving.UseCases.Events;
+using soft.square.net.WebApi.Modules.Archiving.UseCases.Search;
 using soft.square.net.WebApi.Modules.Archiving.UseCases.Retention;
 using soft.square.net.WebApi.Modules.Archiving.Web.Requests;
 
@@ -30,6 +31,8 @@ public static class ServiceConfigs
         services.AddScoped<ActivityLog>();
         services.AddScoped<TermMapper>();
         services.AddScoped<ImportSync>();
+        services.AddScoped<AssetSearcher>();
+        services.AddScoped<AssetIndexer>();
         services.AddRequestServices();
 
         // The publication's connector (Connector mode).

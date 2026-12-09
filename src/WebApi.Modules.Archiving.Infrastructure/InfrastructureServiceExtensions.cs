@@ -2,6 +2,8 @@ using Microsoft.Extensions.DependencyInjection;
 using soft.square.net.WebApi.Data;
 using soft.square.net.WebApi.Modules.Archiving.Infrastructure.Data;
 using soft.square.net.WebApi.Modules.Archiving.Infrastructure.Http;
+using soft.square.net.WebApi.Modules.Archiving.Infrastructure.Search;
+using soft.square.net.WebApi.Modules.Archiving.UseCases.Search;
 using soft.square.net.WebApi.Modules.Archiving.UseCases.Central;
 using soft.square.net.WebApi.Modules.Archiving.UseCases.Connector;
 using soft.square.net.WebApi.Modules.Archiving.UseCases.Records;
@@ -37,6 +39,13 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<ArchiveGateway>();
         services.AddScoped<IAgreementSource, OrganizationAgreementSource>();
         services.AddScoped<IArchiveStorage, StorageGatewayPort>();
+
+        // The central archive's search index (OpenSearch, optional), the database side of search, and the Ai module's describe job for curators.
+        services.AddHttpClient<IAssetIndex, OpenSearchAssetIndex>(client => client.Timeout = TimeSpan.FromSeconds(20));
+        services.AddScoped<AssetReader>();
+        services.AddScoped<IAssetReader>(sp => sp.GetRequiredService<AssetReader>());
+        services.AddScoped<AssetIndexSync>();
+        services.AddScoped<IAssetDescriber, AiDescriber>();
 
         // The publication's connector (Connector mode): its data, and its calls to its own Storage and Media and to the central archive.
         services.AddScoped<IConnectorStore, ConnectorStore>();

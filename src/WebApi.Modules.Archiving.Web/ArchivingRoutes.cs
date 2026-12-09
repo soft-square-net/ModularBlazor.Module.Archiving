@@ -40,6 +40,10 @@ public sealed class ArchivingRoutes : ICarterModule
         Central.BrowseCollectionsCentral.Map(central);
         Central.DownloadAssetCentral.Map(central);
         Central.CopyTicketCentral.Map(central);
+        Central.ReindexAssets.Map(central);
+        Central.StartDescribe.Map(central);
+        Central.GetDescribe.Map(central);
+        Central.AcceptSuggestion.Map(central);
         // Access requests (A7): the owner decides, then the central unit; the grant is timed.
         RequestRoutes.CreateAccessRequest.Map(central);
         RequestRoutes.ListAccessRequests.Map(central);
