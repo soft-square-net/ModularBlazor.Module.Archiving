@@ -56,6 +56,13 @@ public sealed class ArchivingOptions
     /// <summary>How long the agreements (the tenant's links, read from Organization) are kept before they are read again.</summary>
     public int AgreementCacheSeconds { get; set; } = 30;
 
+    /// <summary>
+    /// The deployment id the host's tenants are seeded for (<c>Platform:DeploymentId</c>). A link names seeds, an agreement tenants: with
+    /// this set the archive asks the central Organization service which tenant each seed made (its service client must be in
+    /// <c>Organization:ServiceClients</c>). Empty: a seed id is taken as the tenant id.
+    /// </summary>
+    public string? DeploymentId { get; set; }
+
     /// <summary>A deposit whose import never started (a crash between the two writes) is given up after this many minutes.</summary>
     public int ImportStartGraceMinutes { get; set; } = 15;
 
