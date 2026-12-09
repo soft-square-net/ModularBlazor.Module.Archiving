@@ -58,6 +58,18 @@ public sealed class ArchivingOptions
     /// <summary>A deposit whose import never started (a crash between the two writes) is given up after this many minutes.</summary>
     public int ImportStartGraceMinutes { get; set; } = 15;
 
+    /// <summary>
+    /// Access requests (D5a): does the central unit decide after the owner? On (default): the owner's yes goes to the central unit, and the
+    /// grant starts only after its yes (with Elsa listed for the domain <c>archive</c>, a workflow asks the central approvers). Off: the owner's yes grants.
+    /// </summary>
+    public bool RequireCentralApproval { get; set; } = true;
+
+    /// <summary>Days of access a request gets when neither the requester nor the owner chose a number.</summary>
+    public int DefaultAccessDays { get; set; } = 30;
+
+    /// <summary>The most days of access one request can be granted.</summary>
+    public int MaxAccessDays { get; set; } = 365;
+
     public bool IsCentral => string.Equals(Mode, ArchivingModes.Central, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The module runs as a publication's connector (the default mode).</summary>

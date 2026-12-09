@@ -5,6 +5,7 @@ using soft.square.net.WebApi.Data;
 using soft.square.net.WebApi.Modules.Archiving.Core.CentralAggregate;
 using soft.square.net.WebApi.Modules.Archiving.Core.ConnectorAggregate;
 using soft.square.net.WebApi.Modules.Archiving.Core.RecordAggregate;
+using soft.square.net.WebApi.Modules.Archiving.Core.RequestAggregate;
 
 namespace soft.square.net.WebApi.Modules.Archiving.Infrastructure.Data;
 
@@ -37,6 +38,12 @@ public sealed class ArchivingDbContext(DbContextOptions<ArchivingDbContext> opti
     public DbSet<SentDeposit> SentDeposits => Set<SentDeposit>();
     public DbSet<CentralCopy> Copies => Set<CentralCopy>();
     public DbSet<ConnectorLog> ConnectorLogs => Set<ConnectorLog>();
+
+    // Access requests (D5a): in the archive tenant, the requests with the workflow's notices and applied commands; in a publication, the notices of what it was told.
+    public DbSet<AccessRequest> AccessRequests => Set<AccessRequest>();
+    public DbSet<RequestOccurrence> RequestOccurrences => Set<RequestOccurrence>();
+    public DbSet<RequestCommand> RequestCommands => Set<RequestCommand>();
+    public DbSet<RequestNotice> RequestNotices => Set<RequestNotice>();
 
     protected override void ConfigureModel(ModelBuilder modelBuilder)
     {

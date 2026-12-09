@@ -19,6 +19,10 @@ public static class ArchivingPermissions
     // The central archive, in the archive tenant.
     public const string CentralCurate = "archiving.central.curate";
     public const string CentralManage = "archiving.central.manage";
+    /// <summary>Decide access requests at the central step (also by a workflow's question; grant it on <c>collection:{id}</c> or <c>archive:central</c> for that).</summary>
+    public const string CentralApprove = "archiving.central.approve";
+    /// <summary>For the domain <c>archive</c>'s workflow identity only: confirm the module's events and send it workflow commands.</summary>
+    public const string WorkflowCommand = "archiving.workflow.command";
 
     // The publications' side (connector), in each publication's tenant.
     public const string Deposit = "archiving.deposit";
@@ -36,6 +40,8 @@ public static class ArchivingPermissions
         new(LegalHold, "Place and release legal holds on archived posts and their media (later phase)."),
         new(CentralCurate, "Central archive: see every collection's catalogue and the activity log, curate the descriptions, keywords and terms of deposited files, and confirm mapped keywords."),
         new(CentralManage, "Central archive: read the agreements, sync collections with them, narrow or withdraw deposited files. Not available while acting as another user.") { BlockedWhileActing = true },
+        new(CentralApprove, "Central archive: decide access requests after their owner said yes (the central step), here or through a workflow's question. Not available while acting as another user.") { BlockedWhileActing = true },
+        new(WorkflowCommand, "For the archive workflow identity only: confirm the archive's events and send workflow commands.") { BlockedWhileActing = true },
         new(Deposit, "Send files to the organization's central archive (the publication's side)."),
         new(Browse, "Search the central archive's catalogue: the metadata and previews of the files open to this publication."),
         new(Request, "Ask the central archive for a file this publication may not download yet."),

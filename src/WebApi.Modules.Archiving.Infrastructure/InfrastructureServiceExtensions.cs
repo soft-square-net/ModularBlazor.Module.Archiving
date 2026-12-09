@@ -5,6 +5,7 @@ using soft.square.net.WebApi.Modules.Archiving.Infrastructure.Http;
 using soft.square.net.WebApi.Modules.Archiving.UseCases.Central;
 using soft.square.net.WebApi.Modules.Archiving.UseCases.Connector;
 using soft.square.net.WebApi.Modules.Archiving.UseCases.Records;
+using soft.square.net.WebApi.Modules.Archiving.UseCases.Requests;
 
 namespace soft.square.net.WebApi.Modules.Archiving.Infrastructure;
 
@@ -43,6 +44,11 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<ICentralClient, CentralGatewayClient>();
         services.AddScoped<IOwnStorage, OwnStorageGateway>();
         services.AddScoped<IMediaReader, MediaGateway>();
+
+        // Access requests: the centre's store, the publication's notices and its calls to the centre's request routes.
+        services.AddScoped<IRequestStore, RequestStore>();
+        services.AddScoped<IRequestNotices, RequestNoticeStore>();
+        services.AddScoped<IRequestsClient, RequestsGatewayClient>();
         return services;
     }
 }

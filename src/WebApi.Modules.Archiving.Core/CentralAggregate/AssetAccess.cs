@@ -25,12 +25,13 @@ public static class AssetAccess
 
     /// <summary>
     /// The caller may download the original now: the owner always (unless withdrawn), others when they may see it and its
-    /// originals are open; the rest must ask (a later phase's request).
+    /// originals are open, or when the owner and the central unit granted an access request that still runs
+    /// (<paramref name="granted"/>, see <c>AccessRequest</c>); the rest must ask. A grant never widens who may see the file.
     /// </summary>
-    public static bool CanDownload(ArchiveAsset asset, string viewerTenant, bool hasReadLink)
+    public static bool CanDownload(ArchiveAsset asset, string viewerTenant, bool hasReadLink, bool granted = false)
     {
         if (asset.State != AssetState.Stored || !CanSee(asset, viewerTenant, hasReadLink)) return false;
-        return Owns(asset, viewerTenant) || asset.OriginalsOpen;
+        return Owns(asset, viewerTenant) || asset.OriginalsOpen || granted;
     }
 
     public static bool Owns(ArchiveAsset asset, string tenant) =>

@@ -32,6 +32,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The default workflow the manifest names: it has to be in the module's package, under the same path. -->
+    <None Include="Workflows\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\WebApi.Modules.Archiving.UseCases\WebApi.Modules.Archiving.UseCases.csproj" />
     <ProjectReference Include="..\WebApi.Modules.Archiving.Infrastructure\WebApi.Modules.Archiving.Infrastructure.csproj" />
   </ItemGroup>

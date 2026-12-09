@@ -10,6 +10,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/WebApi.Modules.Archiving.UnitTests/WebApi.Modules.Archiving.UnitTests.csproj" />
     <Project Path="tests/WebApi.Modules.Archiving.IntegrationTests/WebApi.Modules.Archiving.IntegrationTests.csproj" />
+    <Project Path="tests/WebApi.Modules.Archiving.WorkflowTests/WebApi.Modules.Archiving.WorkflowTests.csproj" />
     <Project Path="tests/Module.Archiving.Tests/Module.Archiving.Tests.csproj" />
   </Folder>
 </Solution>

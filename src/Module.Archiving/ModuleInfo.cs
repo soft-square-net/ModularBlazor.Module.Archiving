@@ -13,6 +13,7 @@ using soft.square.net.ModularBlazor.Abstractions;
 [assembly: MenuLink("agreements", "Agreements", "archiving/agreements", Parent = "archiving", Icon = "handshake", Order = 20)]
 [assembly: MenuLink("collections", "Collections", "archiving/collections", Parent = "archiving", Icon = "folders", Order = 30)]
 [assembly: MenuLink("activity", "Activity", "archiving/activity", Parent = "archiving", Icon = "history", Order = 40)]
+[assembly: MenuLink("requests", "Access requests", "archiving/requests", Parent = "archiving", Icon = "key", Order = 27)]
 [assembly: MenuLink("deposits", "Deposits", "archiving/deposits", Parent = "archiving", Icon = "upload", Order = 25)]
 
 // "Deposit to central archive…" as a file handler of the platform's "open with" registry (IFileHandlers): offered by
