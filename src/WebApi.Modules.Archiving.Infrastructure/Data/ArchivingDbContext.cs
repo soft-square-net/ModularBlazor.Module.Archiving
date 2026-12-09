@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Data;
 using soft.square.net.WebApi.Modules.Archiving.Core.CentralAggregate;
+using soft.square.net.WebApi.Modules.Archiving.Core.ConnectorAggregate;
 using soft.square.net.WebApi.Modules.Archiving.Core.RecordAggregate;
 
 namespace soft.square.net.WebApi.Modules.Archiving.Infrastructure.Data;
@@ -30,6 +31,12 @@ public sealed class ArchivingDbContext(DbContextOptions<ArchivingDbContext> opti
     public DbSet<ArchiveAsset> Assets => Set<ArchiveAsset>();
     public DbSet<ActivityEntry> Activity => Set<ActivityEntry>();
     public DbSet<TermMapping> TermMappings => Set<TermMapping>();
+
+    // The publication's connector to the central archive (Connector mode; empty in the archive's own tenant).
+    public DbSet<DepositRule> DepositRules => Set<DepositRule>();
+    public DbSet<SentDeposit> SentDeposits => Set<SentDeposit>();
+    public DbSet<CentralCopy> Copies => Set<CentralCopy>();
+    public DbSet<ConnectorLog> ConnectorLogs => Set<ConnectorLog>();
 
     protected override void ConfigureModel(ModelBuilder modelBuilder)
     {

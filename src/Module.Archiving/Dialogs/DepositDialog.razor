@@ -1,0 +1,71 @@
+@attribute [ClientDialog(ArchivingDialogs.Deposit, Title = "Deposit to central archive…", MaxWidth = "640px", Permissions = new[] { "archiving.deposit" })]
+@inherits ArchivingPageBase
+
+@*
+  Dialog "Module.Archiving/deposit". The files chosen in the explorer, what the archive already has of them (state per
+  file), and the terms of this deposit: licence, who may see them, whether originals are open. Nothing is sent until
+  "Deposit". Where the archive is not a Connector, or this tenant has no agreement, the dialog says so instead.
+*@
+
+<div class="mud-dialog-content ar-deposit">
+  @if (_loading)
+  {
+    <p class="mud-typography mud-typography-body2 mn-muted">@L["Loading…"]</p>
+  }
+  else if (_status is { IsConnector: false })
+  {
+    <p class="mud-typography mud-typography-body2 mn-error" role="alert">@L["This archive does not run in Connector mode."]</p>
+  }
+  else if (_ids.Count == 0)
+  {
+    <p class="mud-typography mud-typography-body2 mn-error" role="alert">@L["Choose the files to deposit first."]</p>
+  }
+  else
+  {
+    @if (Error is not null)
+    {
+      <p class="mud-typography mud-typography-body2 mn-error" role="alert">@Error</p>
+    }
+    <ul class="ar-files">
+      @foreach (var id in _ids)
+      {
+        var st = StatusOf(id);
+        <li>
+          <code dir="ltr">@id</code>
+          @if (st is not null) { <span class="mn-state">@L[st.State]</span> }
+          @if (st?.LastError is { Length: > 0 } e) { <small class="mn-error">@e</small> }
+        </li>
+      }
+    </ul>
+
+    <label class="mn-form">
+      <span>@L["Licence"]</span>
+      <input class="mud-input-slot" @bind="_licence" maxlength="64" placeholder="@L["Keep the rule's default"]" />
+    </label>
+    <label class="mn-form">
+      <span>@L["Who may see them"]</span>
+      <select class="mud-input-slot" @bind="_visibility">
+        <option value="">@L["Keep the agreement's default"]</option>
+        <option value="owner">@L["Only us"]</option>
+        <option value="publications">@L["Publications named below"]</option>
+        <option value="organization">@L["The whole organisation"]</option>
+      </select>
+    </label>
+    @if (_visibility == "publications")
+    {
+      <label class="mn-form">
+        <span>@L["Publications (tenant ids, comma separated)"]</span>
+        <input class="mud-input-slot" dir="ltr" @bind="_tenants" />
+      </label>
+    }
+    <label class="mn-inline">
+      <input type="checkbox" @bind="_originalsOpen" /> @L["Originals may be downloaded"]
+    </label>
+  }
+</div>
+
+<div class="mud-dialog-actions">
+  <button type="button" class="mud-button-root mud-button-text mud-button-medium" @onclick="Dialog.Cancel">@L["Cancel"]</button>
+  <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="DepositAsync"
+          disabled="@(Busy || !CanDeposit)">@L["Deposit"]</button>
+</div>

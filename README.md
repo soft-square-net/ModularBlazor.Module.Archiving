@@ -125,11 +125,53 @@ Settings: `Archiving:Mode`, `Archiving:ServiceAuthority`, `Archiving:ServiceClie
 
 The client module adds **Agreements**, **Collections** and **Activity** pages (they say so when the archive is not Central).
 
+## Connector side (phase A6)
+
+In Connector mode a publication gives files to the central archive and takes files from it. `Archiving:CentralTenant` names
+the central tenant and `Archiving:ApiBaseUrl` its gateway; the host must allow the calls in `Tenancy:CrossTenant:Grants`
+(`archive.deposit`, `archive.read` for this tenant) and the two tenants must share a Data Protection key ring (export tickets
+are Data Protection blobs, bound to the tenant that redeems them). Routes under `/api/archiving/connector`:
+
+| Route | Permission | What |
+| --- | --- | --- |
+| `GET status` | none | mode, counts (waiting, sent, stored, refused, flagged copies) and what this user may do |
+| `GET rules`, `PUT rules`, `DELETE rules/{id}` | `archiving.collection.manage` | deposit rules per publication: **on publish** (default: the post's pinned files), **a folder** (new versions of its files), and manual; limits by post kind, licence and size |
+| `POST deposits`, `POST deposits/send`, `GET deposits`, `POST deposits/status` | `archiving.deposit` | deposit chosen files (a folder expands to its files), send what waits, list, and the state of given files (the Explorer badge) |
+| `GET log` | `archiving.collection.manage` | the connector's own log (who deposited, downloaded, used in a post) |
+| `GET archive/collections`, `archive/catalog`, `archive/assets/{id}` | `archiving.browse` | what the central archive shows this publication (its agreement and the asset's visibility decide) |
+| `POST archive/assets/{id}/download` | `archiving.browse` and `archiving.download` | a presigned link; downloads are audited at the centre with the acting user |
+| `POST archive/assets/{id}/use` | `archiving.download` | **use in a post**: the file is copied into the publication's own Storage (export ticket, then an import into the post's folder) |
+| `GET copies`, `POST copies/check`, `POST copies/{id}/dismiss` | `archiving.download`, `archiving.browse` or `archiving.collection.manage` (dismiss: `archiving.collection.manage`) | the copies made; when the centre withdraws a source the copy is flagged for its owner (never deleted); "Keep it" dismisses the flag |
+
+Deposits are one row per (file, version): queued when a rule fires, sent with the *caller's* token (a user pressing "Send now",
+or the publisher), or with the module's **service client** when it is configured. The state is `Pending` (waits, with the
+reason and the number of attempts), `Sent`, `Stored` or `Refused` (the centre said no: no agreement, quota, licence, invalid).
+Events: `content.post-published.v1` and `content.post-updated.v1` evaluate the on-publish rule; `storage.file-versioned.v1` the
+folder rules. A deposit never fails the event that raised it.
+
+The client module adds a **Deposits** page (rules, what was sent and what waits, copies with flagged ones) and a
+**Deposit to central archive…** dialog (`Module.Archiving/deposit`, parameters `{ ids }`, `{ file }` or `{ files }`), registered
+as a file handler of the "open with" registry, so Storage's explorer offers it on any selection. `Place/CentralArchivePlace`
+is the data bridge for the explorer's **Central archive** place (rows, details, context menu, commands); see below for why it
+is not hosted yet.
+
+**Known limits** (follow-ups, see the hand-over note):
+
+- *The explorer cannot host a second place yet.* Storage's Files page owns `places`, `list`, `children` and the command switch;
+  a place-provider extension point there (a Platform abstraction, or a dialog contract) is needed. Until then the place is
+  reachable through the Deposits page and the API only.
+- *Background deposits need a tenant-bound service token.* A client-credentials token has no tenant claim, and the host admits
+  a cross-tenant call only from a token whose tenant is known. Rule deposits therefore queue and wait for "Send now".
+- Storage's `GET /items/{id}/link` does not honour `storage.lifecycle` the way export tickets do.
+- Quotas are counted by the archive (A5), not yet bridged to Storage's quota tree.
+- Texts, credits and rights travel with a deposit, but not back with a "use in a post" copy (Media has no write API for it).
+- No background sweeper (sends and copy checks are triggered by use), and per-deposit overrides are not stored for retries.
+
 ## Not yet
 
-Central: downloads and presigned links, access requests and the Explorer place (phase A6), a background import sweeper,
-Storage's quota tree (collection quotas are counted here), and a Keywords-module lookup by `sameAs` (mapping is archive-local).
-Organization.Contracts with A4's `LinksAsync` is not published yet, so agreements are read over HTTP with a local DTO.
+Central: access requests and the Explorer place (see above), a background import sweeper, and a Keywords-module lookup by
+`sameAs` (mapping is archive-local). Organization.Contracts with A4's `LinksAsync` is not published yet, so agreements are read
+over HTTP with a local DTO.
 
 Connector mode: Policies (daily retention, approval through an Elsa workflow, `archiving.retention-due.v1`), legal holds, restore to a
 Content draft, the events Archiving will publish (`archiving.post-archived.v1`, `archiving.post-restored.v1`),

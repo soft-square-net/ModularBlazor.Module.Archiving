@@ -42,6 +42,9 @@ public interface ICentralStore
 
     Task<(IReadOnlyList<TermMapping> Mappings, int Total)> MappingsAsync(MappingFilter filter, CancellationToken ct);
 
+    /// <summary>The collections that hold at least one asset <paramref name="viewerTenant"/> may see, each with how many (what a publication browses).</summary>
+    Task<IReadOnlyList<(Collection Collection, int Visible)>> VisibleCollectionsAsync(string viewerTenant, CancellationToken ct);
+
     /// <summary>How many assets each collection has, by state (for the Collections page).</summary>
     Task<IReadOnlyDictionary<(Guid CollectionId, AssetState State), int>> AssetCountsAsync(CancellationToken ct);
 
@@ -90,6 +93,12 @@ public interface IArchiveStorage
 
     /// <summary>The import's state; null when Storage does not know it (or cannot be reached).</summary>
     Task<ImportState?> ImportAsync(Guid importId, CancellationToken ct);
+
+    /// <summary>A short-lived link to the stored file's bytes (<c>GET /api/storage/items/{id}/link</c>).</summary>
+    Task<Result<Connector.DownloadGrant>> DownloadLinkAsync(Guid itemId, string fileName, CancellationToken ct);
+
+    /// <summary>A ticket for the stored file that <paramref name="forTenant"/> alone can redeem (<c>POST /api/storage/items/{id}/export-ticket</c>).</summary>
+    Task<Result<Connector.CopyTicket>> ExportTicketAsync(Guid itemId, string forTenant, CancellationToken ct);
 }
 
 public enum ImportPhase { Pending, Running, Completed, Failed }

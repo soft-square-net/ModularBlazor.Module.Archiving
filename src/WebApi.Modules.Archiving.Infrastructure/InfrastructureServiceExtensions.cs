@@ -3,6 +3,7 @@ using soft.square.net.WebApi.Data;
 using soft.square.net.WebApi.Modules.Archiving.Infrastructure.Data;
 using soft.square.net.WebApi.Modules.Archiving.Infrastructure.Http;
 using soft.square.net.WebApi.Modules.Archiving.UseCases.Central;
+using soft.square.net.WebApi.Modules.Archiving.UseCases.Connector;
 using soft.square.net.WebApi.Modules.Archiving.UseCases.Records;
 
 namespace soft.square.net.WebApi.Modules.Archiving.Infrastructure;
@@ -34,6 +35,14 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<ArchiveGateway>();
         services.AddScoped<IAgreementSource, OrganizationAgreementSource>();
         services.AddScoped<IArchiveStorage, StorageGatewayPort>();
+
+        // The publication's connector (Connector mode): its data, and its calls to its own Storage and Media and to the central archive.
+        services.AddScoped<IConnectorStore, ConnectorStore>();
+        services.AddHttpClient(ConnectorGateway.ClientName, client => client.Timeout = TimeSpan.FromSeconds(30));
+        services.AddScoped<ConnectorGateway>();
+        services.AddScoped<ICentralClient, CentralGatewayClient>();
+        services.AddScoped<IOwnStorage, OwnStorageGateway>();
+        services.AddScoped<IMediaReader, MediaGateway>();
         return services;
     }
 }

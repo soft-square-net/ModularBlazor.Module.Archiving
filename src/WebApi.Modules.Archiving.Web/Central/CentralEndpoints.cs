@@ -1,6 +1,7 @@
 using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Modules.Archiving.Core.CentralAggregate;
 using soft.square.net.WebApi.Modules.Archiving.UseCases.Central;
+using soft.square.net.WebApi.Modules.Archiving.UseCases.Connector;
 
 namespace soft.square.net.WebApi.Modules.Archiving.Web.Central;
 
@@ -201,4 +202,46 @@ public sealed class ConfirmMapping : IEndpoint
 
     private static async Task<Results<Ok<MappingDto>, ProblemHttpResult>> HandleAsync(Guid id, ISender sender, CancellationToken ct) =>
         (await sender.Send(new ConfirmMappingCommand(id), ct)).ToOkResult();
+}
+
+/// <summary>GET /central/browse/collections: the collections a publication may browse.</summary>
+public sealed class BrowseCollectionsCentral : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder central) =>
+        central.MapGet("/browse/collections", HandleAsync)
+            .RequireAuthorization()
+            .CrossTenant(Agreement.ArchiveRead)
+            .WithName("Archiving_BrowseCentralCollections")
+            .WithSummary("The collections that hold at least one file open to the calling publication, each with how many (its own collection included).");
+
+    private static async Task<Results<Ok<IReadOnlyList<BrowseCollection>>, ProblemHttpResult>> HandleAsync(ISender sender, CancellationToken ct) =>
+        (await sender.Send(new BrowseCollectionsCentralQuery(), ct)).ToOkResult();
+}
+
+/// <summary>POST /central/assets/{id}/download: a publication's download link.</summary>
+public sealed class DownloadAssetCentral : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder central) =>
+        central.MapPost("/assets/{id:guid}/download", HandleAsync)
+            .RequireAuthorization()
+            .CrossTenant(Agreement.ArchiveRead)
+            .WithName("Archiving_DownloadAssetCentral")
+            .WithSummary("A short-lived link to the original, only for a file open to the calling publication (an Active archive.read agreement). Logged with the user, their publication and the person acting.");
+
+    private static async Task<Results<Ok<DownloadGrant>, ProblemHttpResult>> HandleAsync(Guid id, ISender sender, CancellationToken ct) =>
+        (await sender.Send(new DownloadAssetCentralCommand(id), ct)).ToOkResult();
+}
+
+/// <summary>POST /central/assets/{id}/export-ticket: a ticket the calling publication's Storage can import.</summary>
+public sealed class CopyTicketCentral : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder central) =>
+        central.MapPost("/assets/{id:guid}/export-ticket", HandleAsync)
+            .RequireAuthorization()
+            .CrossTenant(Agreement.ArchiveRead)
+            .WithName("Archiving_CopyTicketCentral")
+            .WithSummary("A signed, expiring, single-use ticket for the file, redeemable by the calling publication only (Use in a post copies the file into its own Storage).");
+
+    private static async Task<Results<Ok<CopyTicket>, ProblemHttpResult>> HandleAsync(Guid id, ISender sender, CancellationToken ct) =>
+        (await sender.Send(new CopyTicketCentralCommand(id), ct)).ToOkResult();
 }

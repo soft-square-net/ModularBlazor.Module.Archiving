@@ -1,5 +1,6 @@
 using Carter;
 using Central = soft.square.net.WebApi.Modules.Archiving.Web.Central;
+using ConnectorRoutes = soft.square.net.WebApi.Modules.Archiving.Web.Connector;
 using Records = soft.square.net.WebApi.Modules.Archiving.Web.Records;
 
 namespace soft.square.net.WebApi.Modules.Archiving.Web;
@@ -34,5 +35,28 @@ public sealed class ArchivingRoutes : ICarterModule
         Central.ListActivity.Map(central);
         Central.ListMappings.Map(central);
         Central.ConfirmMapping.Map(central);
+        Central.BrowseCollectionsCentral.Map(central);
+        Central.DownloadAssetCentral.Map(central);
+        Central.CopyTicketCentral.Map(central);
+
+        // The publication's connector to the central archive (Archiving:Mode = Connector, the default): every endpoint answers 404 in the archive's own tenant.
+        var connector = app.MapGroup("/connector").WithTags("Connector").AddEndpointFilter<ArchivingProblemsFilter>();
+        ConnectorRoutes.Status.Map(connector);
+        ConnectorRoutes.ListRules.Map(connector);
+        ConnectorRoutes.SaveRule.Map(connector);
+        ConnectorRoutes.DeleteRule.Map(connector);
+        ConnectorRoutes.DepositFiles.Map(connector);
+        ConnectorRoutes.SendDeposits.Map(connector);
+        ConnectorRoutes.ListDeposits.Map(connector);
+        ConnectorRoutes.GetDepositStatus.Map(connector);
+        ConnectorRoutes.GetLog.Map(connector);
+        ConnectorRoutes.BrowseCollections.Map(connector);
+        ConnectorRoutes.BrowseCatalog.Map(connector);
+        ConnectorRoutes.BrowseAsset.Map(connector);
+        ConnectorRoutes.DownloadAsset.Map(connector);
+        ConnectorRoutes.UseInPost.Map(connector);
+        ConnectorRoutes.ListCopies.Map(connector);
+        ConnectorRoutes.CheckCopies.Map(connector);
+        ConnectorRoutes.DismissCopy.Map(connector);
     }
 }

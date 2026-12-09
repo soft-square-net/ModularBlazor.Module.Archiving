@@ -12,7 +12,13 @@ public static class ArchivingEvents
     public const string PostUpdated = "content.post-updated.v1";
     public const string PostUnpublished = "content.post-unpublished.v1";
 
-    public static IReadOnlyList<string> Subscriptions { get; } = [PostPublished, PostUpdated, PostUnpublished];
+    /// <summary>Storage's event for a new file version: a folder rule of the connector reacts to it.</summary>
+    public const string FileVersioned = "storage.file-versioned.v1";
+
+    public static IReadOnlyList<string> Subscriptions { get; } = [PostPublished, PostUpdated, PostUnpublished, FileVersioned];
+
+    /// <summary>The events the post archive (<c>ContentPostHandler</c>) handles.</summary>
+    public static IReadOnlyList<string> PostEvents { get; } = [PostPublished, PostUpdated, PostUnpublished];
 }
 
 /// <summary>The archive's copy of Content's <c>PostPublication</c> (published and updated).</summary>
@@ -24,3 +30,6 @@ public sealed record PostPublicationData(int PostId, string PublicId, int Versio
 public sealed record PostUnpublishedData(int PostId, string PublicId, int Version, string Reason, string PostKind, string PressId,
     string PrimaryCategoryId, IReadOnlyList<string>? Categories, Guid? UnitId, string? UnitPath, string PublicPath, string? Permalink,
     IReadOnlyList<string>? Languages, DateTimeOffset At, string By);
+
+/// <summary>The archive's copy of Storage's <c>StorageItemChanged</c>: only what a folder rule reads.</summary>
+public sealed record StorageFileData(string Change, Guid ItemId, string Kind, string Name, Guid? ParentId, int? FileVersion, string By, DateTimeOffset At, string? Detail);

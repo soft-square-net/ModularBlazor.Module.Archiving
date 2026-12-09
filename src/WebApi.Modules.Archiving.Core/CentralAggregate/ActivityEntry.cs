@@ -11,6 +11,7 @@ public static class ActivityKinds
     public const string Browsed = "browsed";
     public const string Previewed = "previewed";
     public const string Downloaded = "downloaded";
+    public const string CopiedToPublication = "copied-to-publication";
     public const string VisibilityChanged = "visibility-changed";
     public const string Withdrawn = "withdrawn";
     public const string Curated = "curated";

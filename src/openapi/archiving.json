@@ -3,7 +3,7 @@
   "info": {
     "title": "Archiving",
     "description": "Archiving: a snapshot of every published post at each live change (Content's event and the public version), searchable by the newsroom.",
-    "version": "0.2.0"
+    "version": "0.3.0"
   },
   "servers": [
     {
@@ -772,6 +772,682 @@
           }
         }
       }
+    },
+    "/api/archiving/central/browse/collections": {
+      "get": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "The collections that hold at least one file open to the calling publication, each with how many (its own collection included).",
+        "operationId": "Archiving_BrowseCentralCollections",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BrowseCollection"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/assets/{id}/download": {
+      "post": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "A short-lived link to the original, only for a file open to the calling publication (an Active archive.read agreement). Logged with the user, their publication and the person acting.",
+        "operationId": "Archiving_DownloadAssetCentral",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadGrant"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/assets/{id}/export-ticket": {
+      "post": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "A signed, expiring, single-use ticket for the file, redeemable by the calling publication only (Use in a post copies the file into its own Storage).",
+        "operationId": "Archiving_CopyTicketCentral",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopyTicket"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/connector/status": {
+      "get": {
+        "tags": [
+          "Connector"
+        ],
+        "summary": "The connector's mode, whether the central archive is set, the deposits by state, flagged copies, and what the caller may do.",
+        "operationId": "Archiving_GetConnectorStatus",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectorStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/connector/rules": {
+      "get": {
+        "tags": [
+          "Connector"
+        ],
+        "summary": "The publication's deposit rules: on publish (pinned files; on unless switched off) and folder rules.",
+        "operationId": "Archiving_ListDepositRules",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RuleDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Connector"
+        ],
+        "summary": "Create or change a deposit rule (an on-publish rule is one per publication; a folder rule names its folder).",
+        "operationId": "Archiving_SaveDepositRule",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveRuleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/connector/rules/{id}": {
+      "delete": {
+        "tags": [
+          "Connector"
+        ],
+        "summary": "Remove a deposit rule (removing the on-publish rule brings back the default).",
+        "operationId": "Archiving_DeleteDepositRule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/archiving/connector/deposits": {
+      "post": {
+        "tags": [
+          "Connector"
+        ],
+        "summary": "Deposit files to the central archive now, with the caller's own rights on them; a folder stands for its files. Answers per file; a repeat of a file version sends nothing twice.",
+        "operationId": "Archiving_DepositFiles",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DepositFilesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DepositFilesResult"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Connector"
+        ],
+        "summary": "The publication's deposits to the central archive, newest first, with their state and why one is waiting or refused.",
+        "operationId": "Archiving_ListDeposits",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/SentState"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentDepositPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/connector/deposits/send": {
+      "post": {
+        "tags": [
+          "Connector"
+        ],
+        "summary": "Send the waiting deposits (queued by a rule, or not accepted yet) with the caller's own sign-in; includeRefused tries the refused ones again.",
+        "operationId": "Archiving_SendPendingDeposits",
+        "parameters": [
+          {
+            "name": "includeRefused",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "take",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DepositFilesResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/connector/deposits/status": {
+      "post": {
+        "tags": [
+          "Connector"
+        ],
+        "summary": "Per file, its latest deposited version and that deposit's state (files never deposited are not listed).",
+        "operationId": "Archiving_GetDepositStatus",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DepositStatusRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FileDepositStatus"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/connector/log": {
+      "get": {
+        "tags": [
+          "Connector"
+        ],
+        "summary": "The publication's own log of deposits, downloads and files used in posts, newest first (with the person acting when impersonated).",
+        "operationId": "Archiving_GetConnectorLog",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectorLogPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/connector/archive/collections": {
+      "get": {
+        "tags": [
+          "Connector"
+        ],
+        "summary": "The central archive's collections that hold files open to this publication (the folders of the Explorer's Central archive place).",
+        "operationId": "Archiving_BrowseCollections",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BrowseCollection"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/connector/archive/catalog": {
+      "get": {
+        "tags": [
+          "Connector"
+        ],
+        "summary": "Files in the central archive that are open to this publication, newest deposit first.",
+        "operationId": "Archiving_BrowseCatalog",
+        "parameters": [
+          {
+            "name": "text",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "collection",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "licence",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "contentType",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/connector/archive/assets/{id}": {
+      "get": {
+        "tags": [
+          "Connector"
+        ],
+        "summary": "A central file with its provenance, texts, keywords and links, and whether this caller may download the original.",
+        "operationId": "Archiving_BrowseAsset",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/connector/archive/assets/{id}/download": {
+      "post": {
+        "tags": [
+          "Connector"
+        ],
+        "summary": "A short-lived presigned link to the original of a central file open to this publication. Allowed while acting as another user; both logs name the actor.",
+        "operationId": "Archiving_DownloadAsset",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadGrant"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/connector/archive/assets/{id}/use": {
+      "post": {
+        "tags": [
+          "Connector"
+        ],
+        "summary": "Use in a post: copy the file into a folder of this publication's own Storage (checked by size and SHA-256), keeping its provenance. The post then points at its own copy.",
+        "operationId": "Archiving_UseInPost",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UseInPostRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopyDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/connector/copies": {
+      "get": {
+        "tags": [
+          "Connector"
+        ],
+        "summary": "Files copied from the central archive into this publication's Storage; the flagged ones (their source was withdrawn) first.",
+        "operationId": "Archiving_ListCopies",
+        "parameters": [
+          {
+            "name": "flaggedOnly",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CopyDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/connector/copies/check": {
+      "post": {
+        "tags": [
+          "Connector"
+        ],
+        "summary": "Bring the copies up to date: finished imports, and a flag on each copy whose central file was withdrawn (never removed or changed by itself).",
+        "operationId": "Archiving_CheckCopies",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CopyDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/connector/copies/{id}/dismiss": {
+      "post": {
+        "tags": [
+          "Connector"
+        ],
+        "summary": "The owner looked at a flagged copy and keeps it; it is not flagged again.",
+        "operationId": "Archiving_DismissCopy",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopyDto"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1207,6 +1883,31 @@
       "BodyStatus": {
         "type": "integer"
       },
+      "BrowseCollection": {
+        "required": [
+          "id",
+          "name",
+          "sourceTenantId",
+          "assets"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sourceTenantId": {
+            "type": "string"
+          },
+          "assets": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "CentralStatus": {
         "required": [
           "mode",
@@ -1335,6 +2036,272 @@
           }
         }
       },
+      "ConnectorLogDto": {
+        "required": [
+          "id",
+          "at",
+          "kind",
+          "assetId",
+          "userId",
+          "actingUserId",
+          "detail"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "assetId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "userId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "actingUserId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ConnectorLogPage": {
+        "required": [
+          "entries",
+          "total",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConnectorLogDto"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ConnectorStatus": {
+        "required": [
+          "mode",
+          "isConnector",
+          "configured",
+          "centralTenant",
+          "serviceClientConfigured",
+          "pending",
+          "sent",
+          "stored",
+          "refused",
+          "flaggedCopies",
+          "canDeposit",
+          "canBrowse",
+          "canDownload",
+          "canManage"
+        ],
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string"
+          },
+          "isConnector": {
+            "type": "boolean"
+          },
+          "configured": {
+            "type": "boolean"
+          },
+          "centralTenant": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "serviceClientConfigured": {
+            "type": "boolean"
+          },
+          "pending": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "stored": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "refused": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "flaggedCopies": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "canDeposit": {
+            "type": "boolean"
+          },
+          "canBrowse": {
+            "type": "boolean"
+          },
+          "canDownload": {
+            "type": "boolean"
+          },
+          "canManage": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CopyDto": {
+        "required": [
+          "id",
+          "assetId",
+          "collectionId",
+          "fileName",
+          "localItemId",
+          "folderId",
+          "postId",
+          "state",
+          "failure",
+          "flagged",
+          "flagReason",
+          "flaggedAt",
+          "createdBy",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "assetId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "collectionId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "localItemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "folderId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "postId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "state": {
+            "type": "string"
+          },
+          "failure": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "flagged": {
+            "type": "boolean"
+          },
+          "flagReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "flaggedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "CopyTicket": {
+        "required": [
+          "ticket",
+          "fileName",
+          "size",
+          "sha256"
+        ],
+        "type": "object",
+        "properties": {
+          "ticket": {
+            "type": "string"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sha256": {
+            "type": "string"
+          }
+        }
+      },
       "CurateRequest": {
         "required": [
           "texts",
@@ -1376,6 +2343,134 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "DepositFileRef": {
+        "required": [
+          "fileId"
+        ],
+        "type": "object",
+        "properties": {
+          "fileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "DepositFilesRequest": {
+        "required": [
+          "files"
+        ],
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DepositFileRef"
+            }
+          },
+          "licence": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "visibility": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "allowedTenants": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "originalsOpen": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
+      "DepositFilesResult": {
+        "required": [
+          "outcomes",
+          "sent",
+          "waiting",
+          "refused"
+        ],
+        "type": "object",
+        "properties": {
+          "outcomes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DepositOutcome"
+            }
+          },
+          "sent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "waiting": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "refused": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "DepositOutcome": {
+        "required": [
+          "fileId",
+          "fileName",
+          "version",
+          "state",
+          "message",
+          "assetId"
+        ],
+        "type": "object",
+        "properties": {
+          "fileId": {
+            "type": "string"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "state": {
+            "type": "string"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "assetId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -1543,6 +2638,21 @@
           }
         }
       },
+      "DepositStatusRequest": {
+        "required": [
+          "fileIds"
+        ],
+        "type": "object",
+        "properties": {
+          "fileIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
       "DepositText": {
         "required": [
           "language",
@@ -1557,6 +2667,61 @@
             "type": "string"
           },
           "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DownloadGrant": {
+        "required": [
+          "url",
+          "expiresAt",
+          "fileName"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "fileName": {
+            "type": "string"
+          }
+        }
+      },
+      "FileDepositStatus": {
+        "required": [
+          "fileId",
+          "version",
+          "state",
+          "assetId",
+          "lastError"
+        ],
+        "type": "object",
+        "properties": {
+          "fileId": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "state": {
+            "type": "string"
+          },
+          "assetId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "lastError": {
             "type": [
               "null",
               "string"
@@ -1852,6 +3017,268 @@
           }
         }
       },
+      "RuleDto": {
+        "required": [
+          "id",
+          "kind",
+          "enabled",
+          "folderId",
+          "folderName",
+          "postKinds",
+          "licences",
+          "maxBytes",
+          "isDefault",
+          "updatedBy",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "folderId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "folderName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "postKinds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "licences": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "maxBytes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "updatedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "updatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "SaveRuleRequest": {
+        "required": [
+          "id",
+          "kind",
+          "enabled",
+          "folderId",
+          "folderName",
+          "postKinds",
+          "licences",
+          "maxBytes"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "folderId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "folderName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "postKinds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "licences": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "maxBytes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "SentDepositDto": {
+        "required": [
+          "id",
+          "fileId",
+          "version",
+          "fileName",
+          "rule",
+          "postId",
+          "state",
+          "assetId",
+          "collectionId",
+          "size",
+          "attempts",
+          "lastError",
+          "requestedBy",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fileId": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "rule": {
+            "type": "string"
+          },
+          "postId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "state": {
+            "type": "string"
+          },
+          "assetId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "collectionId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "attempts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lastError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "requestedBy": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "SentDepositPage": {
+        "required": [
+          "deposits",
+          "total",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "deposits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SentDepositDto"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SentState": {
+        "type": "integer"
+      },
       "SnapshotDetail": {
         "required": [
           "recordId",
@@ -1964,6 +3391,25 @@
           }
         }
       },
+      "UseInPostRequest": {
+        "required": [
+          "folderId"
+        ],
+        "type": "object",
+        "properties": {
+          "folderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "postId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "WithdrawRequest": {
         "required": [
           "reason"
@@ -2011,6 +3457,9 @@
     },
     {
       "name": "Central"
+    },
+    {
+      "name": "Connector"
     }
   ]
 }

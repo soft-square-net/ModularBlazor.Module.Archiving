@@ -15,7 +15,7 @@ namespace soft.square.net.WebApi.Modules.Archiving.Web;
 /// </summary>
 public sealed class ArchivingModule : IRuntimeModule
 {
-    public ModuleManifest Manifest { get; } = new("archiving", "Archiving", "0.2.0", "archiving")
+    public ModuleManifest Manifest { get; } = new("archiving", "Archiving", "0.3.0", "archiving")
     {
         Description = "Archiving: a snapshot of every published post at each live change (Content's event and the public version), searchable by the newsroom.",
         DefaultSettings = new Dictionary<string, string?>
@@ -27,7 +27,10 @@ public sealed class ArchivingModule : IRuntimeModule
             // The archive's own service client (Central mode: Storage's collections and imports); empty: the caller's token is used.
             ["Archiving:ServiceAuthority"] = "",
             ["Archiving:ServiceClientId"] = "",
-            ["Archiving:AgreementCacheSeconds"] = "30"
+            ["Archiving:AgreementCacheSeconds"] = "30",
+            // Connector mode: the central archive's tenant (empty: this publication has none) and how many deposits one publish event sends at once.
+            ["Archiving:CentralTenant"] = "",
+            ["Archiving:MaxDepositsPerEvent"] = "20"
         },
         Permissions = ArchivingPermissions.All,
         // The central archive imports files into its own Storage: the host grants the service client storage.lifecycle in each tenant (when a client id is set).

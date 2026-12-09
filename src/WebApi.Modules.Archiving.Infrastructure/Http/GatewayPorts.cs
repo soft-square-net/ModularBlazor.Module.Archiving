@@ -128,6 +128,47 @@ internal sealed class StorageGatewayPort(ArchiveGateway gateway, ILogger<Storage
         }
     }
 
+    public async Task<Result<UseCases.Connector.DownloadGrant>> DownloadLinkAsync(Guid itemId, string fileName, CancellationToken ct)
+    {
+        if (!gateway.Configured) return Result<UseCases.Connector.DownloadGrant>.Unavailable("Archiving:ApiBaseUrl is not set: the archive cannot reach Storage.");
+        try
+        {
+            var http = await gateway.ClientAsync(ct);
+            using var response = await http.GetAsync($"api/storage/items/{itemId:D}/link", ct);
+            if (!response.IsSuccessStatusCode) return await RefusedAsync<UseCases.Connector.DownloadGrant>(response, "make the download link");
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+            var url = Text(json.RootElement, "url");
+            if (string.IsNullOrWhiteSpace(url)) return Result<UseCases.Connector.DownloadGrant>.Unavailable("Storage answered without a link.");
+            var expires = json.RootElement.TryGetProperty("expiresAt", out var e) && e.TryGetDateTimeOffset(out var at) ? at : DateTimeOffset.UtcNow.AddMinutes(5);
+            return new UseCases.Connector.DownloadGrant(url, expires, fileName);
+        }
+        catch (Exception e) when (Quiet(e, ct) || e is JsonException)
+        {
+            log.LogWarning(e, "Archiving: Storage did not answer for a download link.");
+            return Result<UseCases.Connector.DownloadGrant>.Unavailable(Unavailable);
+        }
+    }
+
+    public async Task<Result<UseCases.Connector.CopyTicket>> ExportTicketAsync(Guid itemId, string forTenant, CancellationToken ct)
+    {
+        if (!gateway.Configured) return Result<UseCases.Connector.CopyTicket>.Unavailable("Archiving:ApiBaseUrl is not set: the archive cannot reach Storage.");
+        try
+        {
+            var http = await gateway.ClientAsync(ct);
+            using var response = await http.PostAsJsonAsync($"api/storage/items/{itemId:D}/export-ticket", new { forTenant }, Json, ct);
+            if (!response.IsSuccessStatusCode) return await RefusedAsync<UseCases.Connector.CopyTicket>(response, "make the export ticket");
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+            var r = json.RootElement;
+            return new UseCases.Connector.CopyTicket(Text(r, "ticket") ?? "", Text(r, "fileName") ?? itemId.ToString("N"),
+                r.TryGetProperty("size", out var size) && size.TryGetInt64(out var bytes) ? bytes : 0, Text(r, "sha256") ?? "");
+        }
+        catch (Exception e) when (Quiet(e, ct) || e is JsonException)
+        {
+            log.LogWarning(e, "Archiving: Storage did not answer for an export ticket.");
+            return Result<UseCases.Connector.CopyTicket>.Unavailable(Unavailable);
+        }
+    }
+
     /// <summary>An existing collection folder by name: the shared root's children (<c>GET /roots</c>, <c>GET /folders/{id}/items</c>).</summary>
     private static async Task<Guid?> FindFolderAsync(HttpClient http, string name, CancellationToken ct)
     {
