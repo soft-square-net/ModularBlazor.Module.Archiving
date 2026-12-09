@@ -1,0 +1,75 @@
+@page "/archiving/agreements"
+@inherits CentralPageBase
+
+@*
+  The agreements the Central archive works from (GET /api/archiving/central/agreements): the tenant links of the
+  Organization module that give a tenant the archive.deposit and/or archive.read capability here, with the collection each
+  depositing tenant got. Read-only: agreements are made and ended in the Organization module.
+*@
+
+<PageHeader Title="@L["Agreements"]" />
+
+<div class="mud-container mn-page">
+  <header class="mn-header">
+    <p class="mud-typography mud-typography-body1 mn-muted">
+      @L["Which tenants may deposit into this archive and which may read it. Agreements are made in the Organization module (Tenant links)."]
+    </p>
+    <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="LoadAsync" disabled="@Busy">@L["Refresh"]</button>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 mn-error" role="alert">@Error</p>
+  }
+
+  @if (NotCentral)
+  {
+    <p class="mud-typography mud-typography-body2 mn-muted">@L["This archive does not run in Central mode."]</p>
+  }
+  else
+  {
+    <section class="mud-paper mud-elevation-1 mn-card">
+      <table class="mn-table">
+        <thead>
+          <tr><th>@L["From"]</th><th>@L["To"]</th><th>@L["State"]</th><th>@L["Deposit"]</th><th>@L["Read"]</th><th>@L["Visibility"]</th><th>@L["Quota"]</th><th>@L["Collection"]</th></tr>
+        </thead>
+        <tbody>
+          @foreach (var a in _agreements)
+          {
+            <tr>
+              <td><code dir="ltr">@a.FromTenant</code></td>
+              <td><code dir="ltr">@a.ToTenant</code></td>
+              <td>@a.State</td>
+              <td>@Mark(a.Deposits)</td>
+              <td>@Mark(a.Reads)</td>
+              <td>@(a.DefaultVisibility ?? "—")</td>
+              <td>@Size(a.CollectionQuotaBytes)</td>
+              <td>@(a.CollectionState ?? "—")</td>
+            </tr>
+          }
+          @if (_agreements.Count == 0)
+          {
+            <tr><td colspan="8" class="mn-muted">@L["No agreements yet."]</td></tr>
+          }
+        </tbody>
+      </table>
+    </section>
+  }
+</div>
+
+@code {
+  private IReadOnlyList<AgreementDto> _agreements = [];
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender) await LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    if (!await LoadStatusAsync() || NotCentral) return;
+    await RunAsync(async () => _agreements = await Api.ListAgreementsAsync());
+  }
+
+  private string Mark(bool on) => on ? "✓" : "—";
+}

@@ -3,7 +3,7 @@
   "info": {
     "title": "Archiving",
     "description": "Archiving: a snapshot of every published post at each live change (Content's event and the public version), searchable by the newsroom.",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "servers": [
     {
@@ -204,12 +204,1489 @@
           }
         }
       }
+    },
+    "/api/archiving/central/status": {
+      "get": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "The archive's mode (Connector or Central) and, in Central mode, how many collections and files it holds.",
+        "operationId": "Archiving_GetCentralStatus",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CentralStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/deposits": {
+      "post": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "Deposit one file version by its export ticket and manifest. A repeat of the same file version and content returns the asset that exists. The caller's tenant needs an Active agreement with archive.deposit.",
+        "operationId": "Archiving_Deposit",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DepositRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DepositResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/catalog": {
+      "get": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "Files in the central archive, newest deposit first. The central unit's staff see every collection; a publication (an Active agreement with archive.read) sees its own files and the others' that are open to it.",
+        "operationId": "Archiving_SearchCatalog",
+        "parameters": [
+          {
+            "name": "text",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "collection",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "licence",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "contentType",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/AssetState"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/assets/{id}": {
+      "get": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "A file in the central archive: its provenance, texts, keywords and terms, state, and whether the caller may download the original. An unfinished import is brought up to date first.",
+        "operationId": "Archiving_GetAsset",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetDetail"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "Correct a file's texts (by language), credit, keywords and terms (archive keys). Provenance and bytes never change.",
+        "operationId": "Archiving_CurateAsset",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CurateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/assets/{id}/visibility": {
+      "put": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "Narrow who may see a file (never widen it: that is the owner's decision). The reason is logged.",
+        "operationId": "Archiving_NarrowAsset",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NarrowRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/assets/{id}/withdraw": {
+      "post": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "Withdraw a file: kept, never served to anyone but its owner again. The reason is logged. Never a delete.",
+        "operationId": "Archiving_WithdrawAsset",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WithdrawRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/agreements": {
+      "get": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "The agreements with publications: Organization's links that name this tenant (state, capabilities, default visibility, collection quota) and the collection each opened.",
+        "operationId": "Archiving_ListAgreements",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AgreementDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/collections": {
+      "get": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "One collection per depositing publication: its quota, what it uses, and its files by state.",
+        "operationId": "Archiving_ListCollections",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CollectionDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/collections/{id}": {
+      "put": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "Rename a collection (its owner, quota and folder are not changed here).",
+        "operationId": "Archiving_RenameCollection",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/sync": {
+      "post": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "Freeze the collections whose agreement is no longer Active, apply the agreements' default visibility and quota to the others, and ask Storage about every unfinished import.",
+        "operationId": "Archiving_Sync",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/activity": {
+      "get": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "The activity log, newest first: who (and from which publication, and acting for whom) did what to which file or collection.",
+        "operationId": "Archiving_ListActivity",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "collection",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "asset",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "tenant",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/mappings": {
+      "get": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "Keywords and terms mapped from the publications' own, new ones first (flagged for the archivists to confirm).",
+        "operationId": "Archiving_ListMappings",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "needsCuration",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "text",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MappingPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/mappings/{id}/confirm": {
+      "post": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "Confirm a mapped keyword or term.",
+        "operationId": "Archiving_ConfirmMapping",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MappingDto"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "ActivityDto": {
+        "required": [
+          "id",
+          "at",
+          "kind",
+          "collectionId",
+          "assetId",
+          "userId",
+          "userTenantId",
+          "actingUserId",
+          "agreementId",
+          "requestId",
+          "detail"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "collectionId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "assetId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "userId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "userTenantId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "actingUserId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "agreementId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "requestId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ActivityPage": {
+        "required": [
+          "entries",
+          "total",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityDto"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "AgreementDto": {
+        "required": [
+          "id",
+          "fromTenant",
+          "toTenant",
+          "state",
+          "capabilities",
+          "defaultVisibility",
+          "collectionQuotaBytes",
+          "requestedAt",
+          "decidedAt",
+          "revokedAt",
+          "deposits",
+          "reads",
+          "collectionId",
+          "collectionState"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fromTenant": {
+            "type": "string"
+          },
+          "toTenant": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "defaultVisibility": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "collectionQuotaBytes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "requestedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "decidedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "revokedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "deposits": {
+            "type": "boolean"
+          },
+          "reads": {
+            "type": "boolean"
+          },
+          "collectionId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "collectionState": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "AssetDetail": {
+        "required": [
+          "summary",
+          "sha256",
+          "descriptions",
+          "credit",
+          "keywords",
+          "terms",
+          "links",
+          "allowedTenants",
+          "sourceUnitPath",
+          "sourcePressId",
+          "depositedBy",
+          "depositRule",
+          "storageItemId",
+          "failure",
+          "withdrawnReason",
+          "withdrawnAt",
+          "canDownload"
+        ],
+        "type": "object",
+        "properties": {
+          "summary": {
+            "$ref": "#/components/schemas/AssetSummary"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "descriptions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "credit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "keywords": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "terms": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "allowedTenants": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sourceUnitPath": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sourcePressId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "depositedBy": {
+            "type": "string"
+          },
+          "depositRule": {
+            "type": "string"
+          },
+          "storageItemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "failure": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "withdrawnReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "withdrawnAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "canDownload": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AssetPage": {
+        "required": [
+          "assets",
+          "total",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "assets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssetSummary"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "AssetState": {
+        "type": "integer"
+      },
+      "AssetSummary": {
+        "required": [
+          "id",
+          "collectionId",
+          "sourceTenantId",
+          "sourceFileId",
+          "sourceVersion",
+          "fileName",
+          "contentType",
+          "size",
+          "state",
+          "visibility",
+          "licence",
+          "originalsOpen",
+          "titles",
+          "language",
+          "depositedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "collectionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sourceTenantId": {
+            "type": "string"
+          },
+          "sourceFileId": {
+            "type": "string"
+          },
+          "sourceVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "state": {
+            "$ref": "#/components/schemas/AssetState"
+          },
+          "visibility": {
+            "type": "string"
+          },
+          "licence": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "originalsOpen": {
+            "type": "boolean"
+          },
+          "titles": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "depositedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "BodyStatus": {
         "type": "integer"
+      },
+      "CentralStatus": {
+        "required": [
+          "mode",
+          "isCentral",
+          "tenantId",
+          "collections",
+          "assets",
+          "importing",
+          "agreementsReadable"
+        ],
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string"
+          },
+          "isCentral": {
+            "type": "boolean"
+          },
+          "tenantId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "collections": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "assets": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "importing": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "agreementsReadable": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CollectionDto": {
+        "required": [
+          "id",
+          "sourceTenantId",
+          "name",
+          "folderId",
+          "defaultVisibility",
+          "quotaBytes",
+          "usedBytes",
+          "remainingBytes",
+          "assets",
+          "stored",
+          "importing",
+          "failed",
+          "withdrawn",
+          "state",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sourceTenantId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "folderId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "defaultVisibility": {
+            "type": "string"
+          },
+          "quotaBytes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "usedBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "remainingBytes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "assets": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "stored": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "importing": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "withdrawn": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "state": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "CurateRequest": {
+        "required": [
+          "texts",
+          "credit",
+          "keywords",
+          "terms"
+        ],
+        "type": "object",
+        "properties": {
+          "texts": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DepositText"
+            }
+          },
+          "credit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "keywords": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "terms": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "DepositRequest": {
+        "required": [
+          "sourceFileId",
+          "sourceVersion",
+          "sha256",
+          "size",
+          "fileName",
+          "contentType",
+          "ticket"
+        ],
+        "type": "object",
+        "properties": {
+          "sourceFileId": {
+            "type": "string"
+          },
+          "sourceVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "contentType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ticket": {
+            "type": "string"
+          },
+          "licence": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "credit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "visibility": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "allowedTenants": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "originalsOpen": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "texts": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DepositText"
+            }
+          },
+          "keywords": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/NamedConcept"
+            }
+          },
+          "terms": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/NamedConcept"
+            }
+          },
+          "links": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sourceUnitPath": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sourcePressId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "depositRule": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "collectionName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DepositResult": {
+        "required": [
+          "assetId",
+          "collectionId",
+          "state",
+          "repeated"
+        ],
+        "type": "object",
+        "properties": {
+          "assetId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "collectionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "$ref": "#/components/schemas/AssetState"
+          },
+          "repeated": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DepositText": {
+        "required": [
+          "language",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "language": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "MappingDto": {
+        "required": [
+          "id",
+          "kind",
+          "archiveKey",
+          "name",
+          "language",
+          "sameAs",
+          "needsCuration",
+          "sourceTenants"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "archiveKey": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "sameAs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "needsCuration": {
+            "type": "boolean"
+          },
+          "sourceTenants": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "MappingPage": {
+        "required": [
+          "mappings",
+          "total",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "mappings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MappingDto"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "NamedConcept": {
+        "required": [
+          "name",
+          "language"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "sameAs": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "NarrowRequest": {
+        "required": [
+          "visibility",
+          "allowedTenants",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "visibility": {
+            "type": "string"
+          },
+          "allowedTenants": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
       },
       "RecordDetail": {
         "required": [
@@ -364,6 +1841,17 @@
       "RecordState": {
         "type": "integer"
       },
+      "RenameRequest": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "SnapshotDetail": {
         "required": [
           "recordId",
@@ -443,6 +1931,49 @@
             ]
           }
         }
+      },
+      "SyncResult": {
+        "required": [
+          "collectionsChanged",
+          "collectionsFrozen",
+          "importsStored",
+          "importsFailed",
+          "importsWaiting"
+        ],
+        "type": "object",
+        "properties": {
+          "collectionsChanged": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "collectionsFrozen": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "importsStored": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "importsFailed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "importsWaiting": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "WithdrawRequest": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -477,6 +2008,9 @@
   "tags": [
     {
       "name": "Records"
+    },
+    {
+      "name": "Central"
     }
   ]
 }

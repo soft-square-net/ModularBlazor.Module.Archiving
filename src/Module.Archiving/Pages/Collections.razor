@@ -1,0 +1,126 @@
+@page "/archiving/collections"
+@inherits CentralPageBase
+
+@*
+  The collections of the Central archive (GET /api/archiving/central/collections): one per depositing tenant, with its
+  default visibility, quota and what is stored. A collection can be renamed (PUT /collections/{id}, archiving.collection.manage);
+  "Sync" re-reads the agreements and the pending imports (POST /central/sync, archiving.central.manage).
+*@
+
+<PageHeader Title="@L["Collections"]" />
+
+<div class="mud-container mn-page">
+  <header class="mn-header">
+    <p class="mud-typography mud-typography-body1 mn-muted">
+      @L["What each depositing tenant has given to the archive, against the quota its agreement sets."]
+    </p>
+    <div class="mn-actions">
+      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="LoadAsync" disabled="@Busy">@L["Refresh"]</button>
+      <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="SyncAsync" disabled="@(Busy || NotCentral)"
+              title="@L["Read the agreements and the pending imports again."]">@L["Sync"]</button>
+    </div>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 mn-error" role="alert">@Error</p>
+  }
+
+  @if (NotCentral)
+  {
+    <p class="mud-typography mud-typography-body2 mn-muted">@L["This archive does not run in Central mode."]</p>
+  }
+  else
+  {
+    <section class="mud-paper mud-elevation-1 mn-card">
+      <table class="mn-table">
+        <thead>
+          <tr><th>@L["Name"]</th><th>@L["Tenant"]</th><th>@L["State"]</th><th>@L["Visibility"]</th><th>@L["Used"]</th><th>@L["Quota"]</th><th>@L["Files"]</th><th></th></tr>
+        </thead>
+        <tbody>
+          @foreach (var c in _collections)
+          {
+            var id = c.Id;
+            <tr>
+              <td>
+                @if (_editing == id)
+                {
+                  <input type="text" class="mud-input-slot" @bind="_name" aria-label="@L["Name"]" />
+                }
+                else
+                {
+                  @c.Name
+                }
+              </td>
+              <td><code dir="ltr">@c.SourceTenantId</code></td>
+              <td>@c.State</td>
+              <td>@c.DefaultVisibility</td>
+              <td>@Size(c.UsedBytes)</td>
+              <td>@Size(c.QuotaBytes)</td>
+              <td>@L["{0} stored, {1} importing, {2} failed", c.Stored, c.Importing, c.Failed]</td>
+              <td class="mn-row-actions">
+                @if (_editing == id)
+                {
+                  <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" @onclick="() => SaveAsync(id)" disabled="@Busy">@L["Save"]</button>
+                  <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-small" @onclick="() => _editing = null">@L["Cancel"]</button>
+                }
+                else
+                {
+                  <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => Edit(c)" disabled="@Busy">@L["Rename"]</button>
+                }
+              </td>
+            </tr>
+          }
+          @if (_collections.Count == 0)
+          {
+            <tr><td colspan="8" class="mn-muted">@L["No collections yet."]</td></tr>
+          }
+        </tbody>
+      </table>
+    </section>
+  }
+</div>
+
+@code {
+  private IReadOnlyList<CollectionDto> _collections = [];
+  private Guid? _editing;
+  private string _name = "";
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender) await LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    if (!await LoadStatusAsync() || NotCentral) return;
+    await RunAsync(async () => _collections = await Api.ListCollectionsAsync());
+  }
+
+  private void Edit(CollectionDto c)
+  {
+    _editing = c.Id;
+    _name = c.Name;
+  }
+
+  private async Task SaveAsync(Guid id)
+  {
+    await RunAsync(async () =>
+    {
+      await Api.RenameCollectionAsync(id, new RenameRequest { Name = _name.Trim() });
+      _editing = null;
+      _collections = await Api.ListCollectionsAsync();
+    });
+  }
+
+  private async Task SyncAsync()
+  {
+    await RunAsync(async () =>
+    {
+      var result = await Api.SyncAsync();
+      _collections = await Api.ListCollectionsAsync();
+      await MudTail.ToastAsync(L["Synced: {0} collections changed, {1} imports stored, {2} failed, {3} waiting.",
+        result.CollectionsChanged, result.ImportsStored, result.ImportsFailed, result.ImportsWaiting], "success");
+    });
+  }
+}

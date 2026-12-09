@@ -1,0 +1,111 @@
+@page "/archiving/activity"
+@inherits CentralPageBase
+
+@*
+  The activity log of the Central archive (GET /api/archiving/central/activity): deposits, reads, visibility changes,
+  withdrawals and agreement changes, newest first, with who did it (user, their tenant, the acting user when impersonated,
+  the agreement and the request id). Filters: kind and tenant.
+*@
+
+<PageHeader Title="@L["Activity"]" />
+
+<div class="mud-container mn-page">
+  <header class="mn-header">
+    <p class="mud-typography mud-typography-body1 mn-muted">@L["Who deposited, read or changed what in the archive."]</p>
+    <form class="mn-actions" @onsubmit="FilterAsync" @onsubmit:preventDefault>
+      <div class="mud-input-control mn-inline mn-narrow">
+        <label class="mud-input-label" for="mn-kind">@L["Kind"]</label>
+        <div class="mud-input-wrapper mud-input-wrapper--dense"><input id="mn-kind" class="mud-input-slot" @bind="_kind" /></div>
+      </div>
+      <div class="mud-input-control mn-inline mn-narrow">
+        <label class="mud-input-label" for="mn-tenant">@L["Tenant"]</label>
+        <div class="mud-input-wrapper mud-input-wrapper--dense"><input id="mn-tenant" class="mud-input-slot" @bind="_tenant" /></div>
+      </div>
+      <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Search"]</button>
+    </form>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 mn-error" role="alert">@Error</p>
+  }
+
+  @if (NotCentral)
+  {
+    <p class="mud-typography mud-typography-body2 mn-muted">@L["This archive does not run in Central mode."]</p>
+  }
+  else
+  {
+    <section class="mud-paper mud-elevation-1 mn-card">
+      <table class="mn-table">
+        <thead>
+          <tr><th>@L["Date"]</th><th>@L["Kind"]</th><th>@L["By"]</th><th>@L["Tenant"]</th><th>@L["Detail"]</th></tr>
+        </thead>
+        <tbody>
+          @foreach (var e in _entries)
+          {
+            <tr>
+              <td>@When(e.At)</td>
+              <td>@e.Kind</td>
+              <td>@(e.UserId ?? "—")@(e.ActingUserId is null ? "" : $" ({e.ActingUserId})")</td>
+              <td><code dir="ltr">@(e.UserTenantId ?? "—")</code></td>
+              <td dir="auto">@e.Detail</td>
+            </tr>
+          }
+          @if (_entries.Count == 0)
+          {
+            <tr><td colspan="5" class="mn-muted">@L["Nothing logged yet."]</td></tr>
+          }
+        </tbody>
+      </table>
+      <div class="mn-pager">
+        <span class="mud-typography mud-typography-body2 mn-muted">@L["Page {0} of {1} ({2} entries)", _page, LastPage, _total]</span>
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="() => GoToAsync(_page - 1)" disabled="@(Busy || _page <= 1)">@L["Previous"]</button>
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="() => GoToAsync(_page + 1)" disabled="@(Busy || _page >= LastPage)">@L["Next"]</button>
+      </div>
+    </section>
+  }
+</div>
+
+@code {
+  private const int PageSize = 25;
+  private IReadOnlyList<ActivityDto> _entries = [];
+  private int _page = 1;
+  private int _total;
+  private string _kind = "";
+  private string _tenant = "";
+
+  private int LastPage => Math.Max(1, (_total + PageSize - 1) / PageSize);
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender)
+    {
+      if (await LoadStatusAsync() && !NotCentral) await LoadAsync();
+    }
+  }
+
+  private async Task LoadAsync()
+  {
+    await RunAsync(async () =>
+    {
+      var page = await Api.ListActivityAsync(kind: Blank(_kind), tenant: Blank(_tenant), page: _page, pageSize: PageSize);
+      _entries = page.Entries.ToList();
+      _total = page.Total;
+    });
+  }
+
+  private async Task FilterAsync()
+  {
+    _page = 1;
+    await LoadAsync();
+  }
+
+  private async Task GoToAsync(int page)
+  {
+    _page = Math.Clamp(page, 1, LastPage);
+    await LoadAsync();
+  }
+
+  private static string? Blank(string text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+}
