@@ -34,9 +34,12 @@ internal sealed class OrganizationAgreementSource(ArchiveGateway gateway, Agreem
                 return null;
             }
             var links = await response.Content.ReadFromJsonAsync<List<LinkWire>>(Json, ct) ?? [];
+            // A link names the two seeds, an agreement the two tenants: the central service knows which tenant a seed made.
+            var tenants = await SeedTenantsAsync(http, ct);
+            string TenantOf(string? seed) => seed is { Length: > 0 } && tenants.TryGetValue(seed, out var id) ? id : seed ?? "";
             IReadOnlyList<Agreement> agreements =
             [
-                .. links.Select(l => new Agreement(l.Id, l.FromSeedId ?? "", l.ToSeedId ?? "", l.State ?? "", l.Capabilities ?? [], l.Settings?.DefaultVisibility,
+                .. links.Select(l => new Agreement(l.Id, TenantOf(l.FromSeedId), TenantOf(l.ToSeedId), l.State ?? "", l.Capabilities ?? [], l.Settings?.DefaultVisibility,
                     l.Settings?.CollectionQuotaBytes, l.RequestedAt, l.DecidedAt, l.RevokedAt))
             ];
             cache.Set(tenant, agreements, TimeSpan.FromSeconds(Math.Max(0, options.Value.AgreementCacheSeconds)));
@@ -48,6 +51,36 @@ internal sealed class OrganizationAgreementSource(ArchiveGateway gateway, Agreem
             return null;
         }
     }
+
+    /// <summary>
+    /// Seed id → tenant id, from the central service's deployment seeds (<c>GET /api/organization/seeds?deployment=</c>, which only
+    /// the connectors' service clients may read: list this module's service client in <c>Organization:ServiceClients</c>). Needs
+    /// <c>Archiving:DeploymentId</c>; without it, or when the call fails, a seed id stands for itself (the ids match when a seed is
+    /// named after its tenant, as in the unit tests).
+    /// </summary>
+    private async Task<IReadOnlyDictionary<string, string>> SeedTenantsAsync(HttpClient http, CancellationToken ct)
+    {
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (options.Value.DeploymentId is not { Length: > 0 } deployment) return map;
+        try
+        {
+            using var response = await http.GetAsync($"api/organization/seeds?deployment={Uri.EscapeDataString(deployment)}", ct);
+            if (!response.IsSuccessStatusCode)
+            {
+                log.LogWarning("Archiving: Organization answered {Status} for the seeds of deployment {Deployment}; seed ids are taken as tenant ids.", (int)response.StatusCode, deployment);
+                return map;
+            }
+            foreach (var seed in await response.Content.ReadFromJsonAsync<List<SeedWire>>(Json, ct) ?? [])
+                if (seed.Id is { Length: > 0 } && seed.TenantId is { Length: > 0 }) map[seed.Id] = seed.TenantId;
+        }
+        catch (Exception e) when (e is HttpRequestException or JsonException or NotSupportedException)
+        {
+            log.LogWarning(e, "Archiving: the seeds of deployment {Deployment} could not be read.", deployment);
+        }
+        return map;
+    }
+
+    private sealed record SeedWire(string? Id, string? TenantId);
 
     private sealed record LinkWire(Guid Id, string? FromSeedId, string? ToSeedId, string? State, List<string>? Capabilities, SettingsWire? Settings,
         DateTimeOffset? RequestedAt, DateTimeOffset? DecidedAt, DateTimeOffset? RevokedAt);

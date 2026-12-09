@@ -33,6 +33,7 @@ public sealed class ArchivingModule : IRuntimeModule
             ["Archiving:ServiceAuthority"] = "",
             ["Archiving:ServiceClientId"] = "",
             ["Archiving:AgreementCacheSeconds"] = "30",
+            ["Archiving:DeploymentId"] = "",
             // Connector mode: the central archive's tenant (empty: this publication has none) and how many deposits one publish event sends at once.
             ["Archiving:CentralTenant"] = "",
             ["Archiving:MaxDepositsPerEvent"] = "20",
