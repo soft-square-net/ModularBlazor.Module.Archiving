@@ -49,8 +49,8 @@ public sealed class ArchivingModule : IRuntimeModule
             ["Archiving:MaxAccessDays"] = "365"
         },
         Permissions = ArchivingPermissions.All,
-        // The central archive imports files into its own Storage: the host grants the service client storage.lifecycle in each tenant (when a client id is set).
-        ServiceClient = new ServiceClientRights("Archiving:ServiceClientId", ["storage.lifecycle", "storage.legal-holds"]),
+        // The central archive imports files into its own Storage: the host grants the service client storage.lifecycle, storage.legal-holds and storage.archive-read (read one file by id, nothing wider) in each tenant (when a client id is set).
+        ServiceClient = new ServiceClientRights("Archiving:ServiceClientId", ["storage.lifecycle", "storage.legal-holds", "storage.archive-read"]),
         // Access requests (A7): the central step as a workflow of the domain "archive" (the host lists it: Elsa:Providers:archive = archiving), and the
         // publication's My work item about a decision.
         Workflows = RequestWorkflowDeclaration.Declared,

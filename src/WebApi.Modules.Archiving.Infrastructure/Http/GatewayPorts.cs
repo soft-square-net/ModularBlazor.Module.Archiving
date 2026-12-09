@@ -94,7 +94,7 @@ internal sealed class OrganizationAgreementSource(ArchiveGateway gateway, Agreem
 
 /// <summary>
 /// <see cref="IArchiveStorage"/> over Storage's API (A3: collections and import by ticket), through the gateway, in the archive's
-/// own tenant with its service client (it needs <c>storage.lifecycle</c>). The archive never reads or writes Storage's tables.
+/// own tenant with its service client (it needs <c>storage.lifecycle</c>, and <c>storage.archive-read</c> to read a file of a publication). The archive never reads or writes Storage's tables.
 /// </summary>
 internal sealed class StorageGatewayPort(ArchiveGateway gateway, ILogger<StorageGatewayPort> log) : IArchiveStorage
 {
@@ -294,7 +294,7 @@ internal sealed class StorageGatewayPort(ArchiveGateway gateway, ILogger<Storage
         return response.StatusCode switch
         {
             HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden =>
-                Result<T>.Unavailable(detail + " Give the archive's service client storage.lifecycle (Archiving:ServiceClientId)."),
+                Result<T>.Unavailable(detail + " Give the archive's service client storage.lifecycle and storage.archive-read (Archiving:ServiceClientId)."),
             HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity => Result<T>.Invalid(new ValidationError(detail)),
             HttpStatusCode.Conflict => Result<T>.Conflict(detail),
             _ => Result<T>.Unavailable(detail)

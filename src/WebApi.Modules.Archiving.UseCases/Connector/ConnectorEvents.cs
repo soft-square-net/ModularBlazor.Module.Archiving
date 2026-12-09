@@ -71,10 +71,10 @@ public sealed class RuleDeposits(IConnectorStore store, IOwnStorage storage, IMe
 
     /// <summary>
     /// A rule cannot queue a file it cannot read, and the queue is what "Send now" finds, so nothing is left to send. The usual cause is that the
-    /// module's service client holds no Storage rights in this tenant (reading a file and making its export ticket need <c>storage.admin</c>): say so.
+    /// module's service client holds no Storage rights in this tenant (reading a file and making its export ticket need <c>storage.archive-read</c>): say so.
     /// </summary>
     private void LogUnreadable(Guid fileId, string status) =>
-        log.LogWarning("Archiving: the service client could not read file {FileId} ({Status}), so no deposit was queued for it. In a publication it needs a Storage right (storage.admin) to read files and make export tickets.", fileId, status);
+        log.LogWarning("Archiving: the service client could not read file {FileId} ({Status}), so no deposit was queued for it. In a publication it needs the Storage right storage.archive-read (the host grants it with the module; Storage must be new enough to have it) to read files and make export tickets.", fileId, status);
 
     /// <summary>The rule's size and licence filters (the licence is read from Media only when the rule filters on it).</summary>
     internal async Task<bool> AllowedAsync(RuleDto rule, OwnFile file, CancellationToken ct)

@@ -35,7 +35,7 @@ public sealed class ArchivingOptions
     /// <summary>The identity service the archive's own service client signs in at (client credentials); empty: calls carry the caller's token.</summary>
     public string? ServiceAuthority { get; set; }
 
-    /// <summary>The module's service client (registered in the identity service); the host grants it <c>storage.lifecycle</c> in each tenant.</summary>
+    /// <summary>The module's service client (registered in the identity service); the host grants it <c>storage.lifecycle</c>, <c>storage.legal-holds</c> and <c>storage.archive-read</c> in each tenant.</summary>
     public string? ServiceClientId { get; set; }
 
     public string? ServiceClientSecret { get; set; }

@@ -120,7 +120,7 @@ default; the agreement can only narrow. A missing or revoked read link shows not
 Import status is synced when an asset is read and by `POST /central/sync`; there is no background sweeper yet.
 
 Settings: `Archiving:Mode`, `Archiving:ServiceAuthority`, `Archiving:ServiceClientId` (the module's service client, rights
-`storage.lifecycle`) and `Archiving:AgreementCacheSeconds`. The service client's **secret** is not a module setting: set
+`storage.lifecycle`, `storage.legal-holds` and `storage.archive-read`, which the module's manifest asks the host to grant in each tenant) and `Archiving:AgreementCacheSeconds`. The service client's **secret** is not a module setting: set
 `Archiving:ServiceClientSecret` in the host's configuration/secrets. MinIO only for local runs; no real AWS keys.
 
 **Seeds and tenants.** An Organization link carries the tenant id of each side (Organization preview.3 or newer: `fromTenantId`,
@@ -129,7 +129,7 @@ until it changes) the archive still falls back to mapping seeds to tenants: set 
 and list the module's service client in the central service's `Organization:ServiceClients`, and it reads
 `GET /api/organization/seeds?deployment=`; without the setting a seed id is taken as the tenant id (only right when a seed is named after
 its tenant). In the archive tenant the service client also needs rights on Storage's folders to make
-the collection folders (`storage.admin`, or a share of the Files root), and someone must open Files (`GET /api/storage/roots`) once so the
+the collection folders (a share of the Files root; `storage.admin` is more than it needs for anything else), and someone must open Files (`GET /api/storage/roots`) once so the
 tenant's shared root exists.
 
 The client module adds **Agreements**, **Collections** and **Activity** pages (they say so when the archive is not Central).
@@ -196,10 +196,12 @@ are read-only in the explorer (no rename, move, delete, share); **Deposit to cen
   Without that (an older identity service, or a tenant not in the list) the plain token is used and rule deposits queue and wait for
   "Send now", as before; a refusal is not asked again for two minutes.
   The same service client must also be able to **read the publication's files**: a rule reads the file (and, to send it, makes its export
-  ticket) with the service client's token in the publication's tenant, and `storage.lifecycle` (which the module writes) does not cover that.
-  Give it a Storage right there (`storage.admin` today; a narrower right for this does not exist yet). Without it the rule cannot read the
-  file, queues nothing (so "Send now" finds nothing) and logs "the service client could not read file". Verified end to end in the
-  ArchivingCentral playground (Samples), whose `setup.ps1` grants it.
+  ticket) with the service client's token in the publication's tenant, and `storage.lifecycle` does not cover that. The right for it is
+  **`storage.archive-read`** (Storage with that right; the module's manifest asks the host to grant it with the others): it reads one file's
+  properties, link and export ticket by id and nothing else (no listing, writing, deleting or sharing; Storage's README says what a stolen
+  token could and could not do). Do **not** give a background client `storage.admin` for this. Without the right the rule cannot read the
+  file, queues nothing (so "Send now" finds nothing) and logs "the service client could not read file ... needs the Storage right
+  storage.archive-read". Verified end to end in the ArchivingCentral playground (Samples).
 - **Quotas live in Storage's quota tree** (needs Storage with `PUT/GET /api/storage/collections/{id}/quota`, Storage PR #30). A collection's limit
   (the agreement's `collectionQuotaBytes`) is pushed to a `Collection` node under the tenant, the collection folder is bound to it, and Storage counts
   and enforces what its folder holds. The archive still checks a deposit up front (the file is not in Storage yet), but its `UsedBytes` is aligned
