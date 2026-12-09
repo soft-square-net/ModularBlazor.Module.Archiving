@@ -30,11 +30,14 @@ public sealed class ArchivingModule : IRuntimeModule
             ["Archiving:AgreementCacheSeconds"] = "30",
             // Connector mode: the central archive's tenant (empty: this publication has none) and how many deposits one publish event sends at once.
             ["Archiving:CentralTenant"] = "",
-            ["Archiving:MaxDepositsPerEvent"] = "20"
+            ["Archiving:MaxDepositsPerEvent"] = "20",
+            // Central mode: a purge also needs a workflow's approval; how often (minutes) the retention sweep runs (0: off).
+            ["Archiving:PurgeNeedsWorkflow"] = "false",
+            ["Archiving:RetentionSweepMinutes"] = "60"
         },
         Permissions = ArchivingPermissions.All,
         // The central archive imports files into its own Storage: the host grants the service client storage.lifecycle in each tenant (when a client id is set).
-        ServiceClient = new ServiceClientRights("Archiving:ServiceClientId", ["storage.lifecycle"]),
+        ServiceClient = new ServiceClientRights("Archiving:ServiceClientId", ["storage.lifecycle", "storage.legal-holds"]),
         // Integration event patterns this module handles: the host binds the module's queue to them at install.
         Subscriptions = ArchivingEvents.Subscriptions
     };
