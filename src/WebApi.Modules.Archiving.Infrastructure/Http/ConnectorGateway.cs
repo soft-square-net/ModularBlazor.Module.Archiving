@@ -14,8 +14,9 @@ namespace soft.square.net.WebApi.Modules.Archiving.Infrastructure.Http;
 /// <summary>
 /// The connector's calls, through the gateway (<c>Archiving:ApiBaseUrl</c>): to this publication's own modules (Storage, Media) and to the
 /// central archive's tenant. A call carries either the signed-in user's own token (the user's rights apply, and the host admits it to the
-/// centre as a cross-tenant call) or the module's service client (<see cref="ArchiveServiceToken"/>; no tenant in the token, so the centre
-/// can only accept it once the platform issues tenant-bound service tokens: until then a rule's deposit waits for "Send now").
+/// centre as a cross-tenant call) or the module's service client (<see cref="ArchiveServiceToken"/>). For the centre the service
+/// client asks for a token <em>bound to this tenant</em> (Platform preview.34, <c>Identity:ServiceClients:n:BoundTenants</c> naming this tenant), which the
+/// centre accepts as a call from this publication; without it the plain token has no tenant and the centre refuses it, so a rule's deposit waits for "Send now").
 /// </summary>
 internal sealed class ConnectorGateway(IHttpClientFactory clients, IHttpContextAccessor accessor, ITenantContext tenant, ArchiveServiceToken service, IOptions<ArchivingOptions> options)
 {
@@ -33,15 +34,19 @@ internal sealed class ConnectorGateway(IHttpClientFactory clients, IHttpContextA
     public Task<HttpClient?> OwnAsync(CentralAuth auth, CancellationToken ct) => ForAsync(tenant.TenantId, auth, ct);
 
     /// <summary>A client for the central archive's tenant.</summary>
-    public Task<HttpClient?> CentralAsync(CentralAuth auth, CancellationToken ct) => ForAsync(CentralTenant, auth, ct);
+    public Task<HttpClient?> CentralAsync(CentralAuth auth, CancellationToken ct) =>
+        ForAsync(CentralTenant, auth, ct, bindTo: string.Equals(CentralTenant, tenant.TenantId, StringComparison.OrdinalIgnoreCase) ? null : tenant.TenantId);
 
-    private async Task<HttpClient?> ForAsync(string? forTenant, CentralAuth auth, CancellationToken ct)
+    private async Task<HttpClient?> ForAsync(string? forTenant, CentralAuth auth, CancellationToken ct, string? bindTo = null)
     {
         var http = clients.CreateClient(ClientName);
         http.BaseAddress = new Uri(options.Value.ApiBaseUrl!.TrimEnd('/') + "/");
         if (auth == CentralAuth.Service)
         {
-            if (await service.GetAsync(ct) is not { } token) return null;
+            // A token bound to this tenant for the centre; when the identity service does not give one (older, or this tenant is not in the
+            // client's list) the plain token is used as before.
+            var token = bindTo is not null ? await service.GetAsync(ct, bindTo) ?? await service.GetAsync(ct) : await service.GetAsync(ct);
+            if (token is null) return null;
             http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         }
         else if (accessor.HttpContext?.Request.Headers.Authorization.ToString() is { Length: > 0 } authorization)

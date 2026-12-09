@@ -57,9 +57,9 @@ public sealed class ArchivingOptions
     public int AgreementCacheSeconds { get; set; } = 30;
 
     /// <summary>
-    /// The deployment id the host's tenants are seeded for (<c>Platform:DeploymentId</c>). A link names seeds, an agreement tenants: with
-    /// this set the archive asks the central Organization service which tenant each seed made (its service client must be in
-    /// <c>Organization:ServiceClients</c>). Empty: a seed id is taken as the tenant id.
+    /// Only for links an older Organization service wrote, which carry no tenant ids: the deployment id the host's tenants are seeded
+    /// for (<c>Platform:DeploymentId</c>), so the archive asks the central Organization service which tenant each seed made (its service
+    /// client must be in <c>Organization:ServiceClients</c>). Not needed when the links carry tenant ids (Organization preview.3 or newer).
     /// </summary>
     public string? DeploymentId { get; set; }
 
