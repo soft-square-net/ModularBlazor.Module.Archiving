@@ -1,0 +1,130 @@
+@page "/archiving/restores"
+@inherits CentralPageBase
+
+@*
+  Restores of deep-tier files (A10). A file kept in Storage's Deep tier on an S3 GLACIER / DEEP_ARCHIVE class cannot be read
+  until a restore has made a temporary copy: hours to two days, then readable for some days. Central archive, archiving.central.restore:
+  the requests of the archive's Storage (GET /central/restores), "Ask for a restore" for a file (POST /central/assets/{id}/restore),
+  and cancel one that is not ready (DELETE /central/restores/{id}). A restore costs money: the estimate is shown, and says when it
+  is from placeholder prices.
+*@
+
+<PageHeader Title="@L["Restores"]" />
+
+<div class="mud-container mn-page">
+  <header class="mn-header">
+    <p class="mud-typography mud-typography-body1 mn-muted">
+      @L["A file in the Deep tier of Storage must be restored before it can be read: it takes hours (up to two days), then the file can be read for the days asked. A restore costs money."]
+    </p>
+    <div class="mn-actions">
+      <label><input type="checkbox" @bind="_activeOnly" @bind:after="LoadAsync" /> @L["Only restores that are not over"]</label>
+      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="LoadAsync" disabled="@Busy">@L["Refresh"]</button>
+    </div>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 mn-error" role="alert">@Error</p>
+  }
+
+  @if (Status is null)
+  {
+    <p class="mud-typography mud-typography-body2 mn-muted">@L["Loading…"]</p>
+  }
+  else if (NotCentral)
+  {
+    <p class="mud-typography mud-typography-body2 mn-muted">@L["This page is for the central archive."]</p>
+  }
+  else
+  {
+    <section class="mud-paper mud-elevation-1 mn-card" aria-labelledby="restores-h">
+      <h2 id="restores-h" class="mud-typography mud-typography-h6">@L["Restore requests"]</h2>
+      <table class="mn-table">
+        <thead>
+          <tr><th>@L["File"]</th><th>@L["State"]</th><th>@L["Speed"]</th><th>@L["Asked by"]</th><th>@L["Available until"]</th><th>@L["Estimated cost"]</th><th></th></tr>
+        </thead>
+        <tbody>
+          @foreach (var r in _restores)
+          {
+            var id = r.Id;
+            <tr>
+              <td>@(r.FileName ?? r.ItemId.ToString("N"))<br /><span class="mn-muted">@Size(r.Size) · @L["version {0}", r.Version]</span></td>
+              <td>@StateText(r.Status)@(r.Detail is { Length: > 0 } ? " — " + r.Detail : "")</td>
+              <td>@r.Speed (@L["{0} days", r.Days])</td>
+              <td>@r.RequestedBy<br /><span class="mn-muted">@r.RequestedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</span></td>
+              <td>@(r.AvailableUntil is { } until ? until.ToLocalTime().ToString("yyyy-MM-dd HH:mm") : "—")</td>
+              <td>
+                @if (r.EstimatedCost is { } cost)
+                {
+                  <span>@cost.ToString("0.00####") @r.Currency</span>
+                  @if (r.EstimateIsPlaceholder) { <br /><span class="mn-muted">@L["placeholder prices, not a quote"]</span> }
+                }
+                else { <span>—</span> }
+              </td>
+              <td class="mn-row-actions">
+                @if (r.Status is "Requested" or "InProgress")
+                {
+                  <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-small" @onclick="() => CancelAsync(id)" disabled="@Busy">@L["Cancel"]</button>
+                }
+              </td>
+            </tr>
+          }
+          @if (_restores.Count == 0)
+          {
+            <tr><td colspan="7" class="mn-muted">@L["No restore requests."]</td></tr>
+          }
+        </tbody>
+      </table>
+      <div class="mn-actions">
+        <input type="text" class="mud-input-slot" @bind="_asset" placeholder="@L["File id"]" aria-label="@L["File id"]" dir="ltr" />
+        <select class="mud-input-slot" @bind="_speed" aria-label="@L["Speed"]">
+          <option value="Bulk">@L["Bulk (cheapest, slowest)"]</option>
+          <option value="Standard">@L["Standard"]</option>
+        </select>
+        <input type="number" min="1" max="30" class="mud-input-slot" @bind="_days" aria-label="@L["Days available"]" />
+        <input type="text" class="mud-input-slot" @bind="_reason" placeholder="@L["Why"]" aria-label="@L["Why"]" />
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="RestoreAsync" disabled="@Busy">@L["Ask for a restore"]</button>
+      </div>
+    </section>
+  }
+</div>
+
+@code {
+  private IReadOnlyList<DeepRestore> _restores = [];
+  private string _asset = "", _speed = "Standard", _reason = "";
+  private int _days = 7;
+  private bool _activeOnly = true;
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender) await LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    if (!await LoadStatusAsync() || Status is not { IsCentral: true }) return;
+    await RunAsync(async () => _restores = [.. await Api.ListRestoresAsync(_activeOnly)], toast: false);
+  }
+
+  private string StateText(string status) => status switch
+  {
+    "Requested" => L["Requested"],
+    "InProgress" => L["Restoring"],
+    "Ready" => L["Ready"],
+    "Expired" => L["Expired"],
+    "Failed" => L["Failed"],
+    "Cancelled" => L["Cancelled"],
+    _ => status,
+  };
+
+  private Task RestoreAsync() => RunAsync(async () =>
+  {
+    var restore = await Api.RestoreAssetAsync(Guid.Parse(_asset.Trim()), new RestoreAssetRequest { Days = _days, Speed = _speed, Reason = string.IsNullOrWhiteSpace(_reason) ? null : _reason.Trim() });
+    await MudTail.ToastAsync(restore.EstimatedCost is { } cost
+        ? L["Restore requested. Estimated cost {0} {1}{2}.", cost.ToString("0.00####"), restore.Currency ?? "", restore.EstimateIsPlaceholder ? " (" + L["placeholder prices, not a quote"] + ")" : ""]
+        : L["Restore requested."], "success");
+    _asset = _reason = "";
+  }, LoadAsync);
+
+  private Task CancelAsync(Guid id) => RunAsync(async () => await Api.CancelRestoreAsync(id), LoadAsync);
+}

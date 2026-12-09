@@ -1,0 +1,112 @@
+@page "/archiving/costs"
+@inherits CentralPageBase
+
+@*
+  The monthly cost of the archive's storage (A10), as Storage reports it (GET /central/costs?month=yyyy-MM&by=tenant|unit|collection;
+  archiving.central.restore or archiving.central.manage): GB-months by tier and provider times the prices in Storage's price table, plus
+  the restores. An estimate, never an invoice. Until the tenant enters its own prices Storage uses placeholders and the report says so;
+  the page shows that notice whenever it applies.
+*@
+
+<PageHeader Title="@L["Storage costs"]" />
+
+<div class="mud-container mn-page">
+  <header class="mn-header">
+    <form class="mn-actions" @onsubmit="LoadAsync" @onsubmit:preventDefault>
+      <div class="mud-input-control mn-inline">
+        <label class="mud-input-label" for="mn-month">@L["Month"]</label>
+        <div class="mud-input-wrapper mud-input-wrapper--dense">
+          <input id="mn-month" type="month" class="mud-input-slot" @bind="_month" @bind:format="yyyy-MM" />
+        </div>
+      </div>
+      <div class="mud-input-control mn-inline mn-narrow">
+        <label class="mud-input-label" for="mn-by">@L["Group by"]</label>
+        <div class="mud-input-wrapper mud-input-wrapper--dense">
+          <select id="mn-by" class="mud-input-slot" @bind="_by">
+            <option value="tenant">@L["Archive"]</option>
+            <option value="unit">@L["Unit"]</option>
+            <option value="collection">@L["Collection"]</option>
+          </select>
+        </div>
+      </div>
+      <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Show"]</button>
+    </form>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 mn-error" role="alert">@Error</p>
+  }
+
+  @if (Status is null)
+  {
+    <p class="mud-typography mud-typography-body2 mn-muted">@L["Loading…"]</p>
+  }
+  else if (NotCentral)
+  {
+    <p class="mud-typography mud-typography-body2 mn-muted">@L["This page is for the central archive."]</p>
+  }
+  else if (_report is { } report)
+  {
+    @if (report.PricesArePlaceholders)
+    {
+      <p class="mud-typography mud-typography-body2 mn-error" role="note">@report.Notice</p>
+    }
+    <p class="mud-typography mud-typography-body2 mn-muted">
+      @L["Based on {0} of {1} days of the month.", report.DaysCovered, report.DaysInMonth]
+      @foreach (var note in report.Notes) { <text> @note</text> }
+    </p>
+    @if (report.Unpriced.Count > 0)
+    {
+      <p class="mud-typography mud-typography-body2 mn-error" role="alert">@L["No price for: {0} (counted as zero)", string.Join(", ", report.Unpriced)]</p>
+    }
+    <section class="mud-paper mud-elevation-1 mn-card" aria-labelledby="costs-h">
+      <h2 id="costs-h" class="mud-typography mud-typography-h6">@L["Cost in {0}", report.Currency]</h2>
+      <table class="mn-table">
+        <thead>
+          <tr><th>@L["Name"]</th><th>@L["Storage by tier (average GB · cost)"]</th><th>@L["Storage"]</th><th>@L["Restores"]</th><th>@L["Restore cost"]</th><th>@L["Total"]</th></tr>
+        </thead>
+        <tbody>
+          @foreach (var line in report.Lines)
+          {
+            <tr>
+              <td>@line.Label</td>
+              <td>
+                @foreach (var t in line.Tiers)
+                {
+                  <div>@t.Tier · @t.Provider · @t.AverageGb.ToString("0.###") GB · @(t.Priced ? t.Cost.ToString("0.00####") : "—")</div>
+                }
+              </td>
+              <td>@line.Storage.ToString("0.00####")</td>
+              <td>@line.Restores (@line.RestoredGb.ToString("0.###") GB)</td>
+              <td>@line.Restore.ToString("0.00####")</td>
+              <td><strong>@line.Total.ToString("0.00####")</strong></td>
+            </tr>
+          }
+          @if (report.Lines.Count == 0)
+          {
+            <tr><td colspan="6" class="mn-muted">@L["There is no usage recorded for this month yet."]</td></tr>
+          }
+        </tbody>
+        <tfoot><tr><td colspan="5">@L["Total"]</td><td><strong>@report.Total.ToString("0.00####")</strong></td></tr></tfoot>
+      </table>
+    </section>
+  }
+</div>
+
+@code {
+  private DateTime _month = new(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1);
+  private string _by = "tenant";
+  private StorageCostReport? _report;
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender) await LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    if (!await LoadStatusAsync() || Status is not { IsCentral: true }) return;
+    await RunAsync(async () => _report = await Api.GetStorageCostsAsync(_month.ToString("yyyy-MM"), _by), toast: false);
+  }
+}

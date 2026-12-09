@@ -18,6 +18,9 @@ internal sealed class CentralStore(ArchivingDbContext db, Search.AssetIndexSync?
 
     public Task<ArchiveAsset?> AssetAsync(Guid id, CancellationToken ct) => db.Assets.FirstOrDefaultAsync(a => a.Id == id, ct);
 
+    public async Task<IReadOnlyList<ArchiveAsset>> AssetsOfStorageItemsAsync(IReadOnlyCollection<Guid> itemIds, CancellationToken ct) =>
+        await db.Assets.AsNoTracking().Where(a => a.StorageItemId != null && itemIds.Contains(a.StorageItemId.Value)).ToListAsync(ct);
+
     public Task<ArchiveAsset?> AssetByKeyAsync(Guid collectionId, string sourceFileId, int sourceVersion, string sha256, CancellationToken ct) =>
         db.Assets.FirstOrDefaultAsync(a => a.CollectionId == collectionId && a.SourceFileId == sourceFileId && a.SourceVersion == sourceVersion
                                            && a.Sha256 == sha256, ct);

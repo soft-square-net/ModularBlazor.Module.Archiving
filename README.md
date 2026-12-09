@@ -285,6 +285,19 @@ The service client of the archive needs `storage.lifecycle` and `storage.legal-h
 and the right to delete on the collection folders. The page is `/archiving/retention` (the central unit's requests, holds and policies; a
 publication's own requests and notices).
 
+## Deep-tier restores and storage costs (phase A10)
+
+Storage (A10) can keep files in a **Deep tier**; on Amazon S3 with the class `GLACIER` or `DEEP_ARCHIVE` such a file must be **restored** before it can be read (hours to two days, then readable for some days). The central archive surfaces that, and Storage's monthly cost report, for its own staff. Storage decides everything (whether a restore is needed, how long the copy lasts, the prices); the archive asks, passes the answers on and logs who asked.
+
+| Endpoint | Right | |
+| --- | --- | --- |
+| `POST /central/assets/{id}/restore` | `archiving.central.restore` | `{ days?, speed?, reason? }`: Storage's `POST /restores` for the file's stored copy; answers the restore with an estimated cost (labelled when the prices are placeholders). A file readable at once answers `409`. Logged as `restore-requested`. |
+| `GET /central/restores?activeOnly` | `archiving.central.restore` | The restores of the archive's Storage, each with the asset it is for |
+| `DELETE /central/restores/{id}` | `archiving.central.restore` | Withdraw one that is not ready yet |
+| `GET /central/costs?month=yyyy-MM&by=tenant\|unit\|collection` | `archiving.central.restore` or `.manage` | Storage's `GET /admin/costs` for the archive tenant, as it is: an **estimate** from Storage's price table, never an invoice; `pricesArePlaceholders` and `notice` say when the shipped placeholder prices are in use, and the page shows that |
+
+`archiving.central.restore` is its own right because a restore costs money (not available while acting as someone else). The service client of the archive needs `storage.lifecycle` in the archive tenant (the cost report and everybody's restores need it; the manifest already asks for it). Pages: `/archiving/restores` (requests, ask for a restore by file id, cancel) and `/archiving/costs` (report by month and by archive, unit or collection). The Archive's own download of a Deep file still answers Storage's `409 restore-required`, (the file is in the Deep tier and has to be restored first: use the Restores page).
+
 ## Building
 
 ```bash

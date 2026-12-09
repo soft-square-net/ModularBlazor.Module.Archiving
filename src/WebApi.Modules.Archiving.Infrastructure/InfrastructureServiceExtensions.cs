@@ -58,6 +58,7 @@ public static class InfrastructureServiceExtensions
         // Takedowns, holds, retention and purges (A8).
         services.AddScoped<IRetentionStore, RetentionStore>();
         services.AddScoped<IRetentionStorage, StorageHoldsPort>();
+        services.AddScoped<IDeepStorage, DeepStoragePort>();
         services.AddScoped<IRetentionCentral, RetentionCentralClient>();
         // Access requests: the centre's store, the publication's notices and its calls to the centre's request routes.
         services.AddScoped<IRequestStore, RequestStore>();

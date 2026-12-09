@@ -19,6 +19,7 @@ public static class ActivityKinds
     public const string CollectionFrozen = "collection-frozen";
     public const string CollectionChanged = "collection-changed";
     public const string TermsMapped = "terms-mapped";
+    public const string RestoreRequested = "restore-requested";
 }
 
 /// <summary>

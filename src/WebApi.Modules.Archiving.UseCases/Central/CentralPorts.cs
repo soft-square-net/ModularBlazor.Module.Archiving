@@ -24,6 +24,9 @@ public interface ICentralStore
 
     Task<ArchiveAsset?> AssetAsync(Guid id, CancellationToken ct);
 
+    /// <summary>The assets whose bytes are these Storage items (not tracked).</summary>
+    Task<IReadOnlyList<ArchiveAsset>> AssetsOfStorageItemsAsync(IReadOnlyCollection<Guid> itemIds, CancellationToken ct);
+
     /// <summary>The asset a deposit of this file version with this content would be: the idempotency key.</summary>
     Task<ArchiveAsset?> AssetByKeyAsync(Guid collectionId, string sourceFileId, int sourceVersion, string sha256, CancellationToken ct);
 

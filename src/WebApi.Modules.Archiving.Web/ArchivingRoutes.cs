@@ -39,6 +39,10 @@ public sealed class ArchivingRoutes : ICarterModule
         Central.ConfirmMapping.Map(central);
         Central.BrowseCollectionsCentral.Map(central);
         Central.DownloadAssetCentral.Map(central);
+        Central.RestoreAsset.Map(central);
+        Central.ListRestores.Map(central);
+        Central.CancelRestore.Map(central);
+        Central.GetStorageCosts.Map(central);
         Central.CopyTicketCentral.Map(central);
         Central.ReindexAssets.Map(central);
         Central.StartDescribe.Map(central);
