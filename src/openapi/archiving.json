@@ -829,6 +829,144 @@
         }
       }
     },
+    "/api/archiving/central/assets/{id}/restore": {
+      "post": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "Ask Storage to restore a file that sits in its Deep tier (S3 GLACIER / DEEP_ARCHIVE): the file becomes readable for some days, and the answer says when. A restore costs money, so the right is its own. A file that can be read at once answers 409.",
+        "operationId": "Archiving_RestoreAsset",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreAssetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeepRestore"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/restores": {
+      "get": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "The restore requests of the archive's Storage, newest first, with the file each is for, its state, when its copy is available until, and an estimated cost (placeholder prices say so).",
+        "operationId": "Archiving_ListRestores",
+        "parameters": [
+          {
+            "name": "activeOnly",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": true
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DeepRestore"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/restores/{id}": {
+      "delete": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "Withdraw a restore that is not ready yet. What the provider has already been asked for runs on.",
+        "operationId": "Archiving_CancelRestore",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/archiving/central/costs": {
+      "get": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "The monthly cost of the archive's storage, by tenant, unit or collection, as Storage reports it: an estimate from its price table. Prices that are not the tenant's own are placeholders and the report says so; it is never an invoice.",
+        "operationId": "Archiving_GetStorageCosts",
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "by",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageCostReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/archiving/central/assets/{id}/export-ticket": {
       "post": {
         "tags": [
@@ -4037,6 +4175,112 @@
           }
         }
       },
+      "DeepRestore": {
+        "required": [
+          "id",
+          "itemId",
+          "assetId",
+          "fileName",
+          "version",
+          "status",
+          "speed",
+          "days",
+          "size",
+          "requestedBy",
+          "requestedAt",
+          "readyAt",
+          "availableUntil",
+          "detail",
+          "estimatedCost",
+          "currency",
+          "estimateIsPlaceholder"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "assetId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "fileName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "type": "string"
+          },
+          "speed": {
+            "type": "string"
+          },
+          "days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "requestedBy": {
+            "type": "string"
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "readyAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "availableUntil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "estimatedCost": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "currency": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "estimateIsPlaceholder": {
+            "type": "boolean"
+          }
+        }
+      },
       "DepositFileRef": {
         "required": [
           "fileId"
@@ -5236,6 +5480,35 @@
       "RequestState": {
         "type": "integer"
       },
+      "RestoreAssetRequest": {
+        "required": [
+          "days",
+          "speed",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "speed": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "RetentionPolicyDto": {
         "required": [
           "collectionId",
@@ -5641,6 +5914,145 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "StorageCostLine": {
+        "required": [
+          "scopeId",
+          "label",
+          "tiers",
+          "storage",
+          "restores",
+          "restoredGb",
+          "restore",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "scopeId": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "tiers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StorageTierCost"
+            }
+          },
+          "storage": {
+            "type": "number",
+            "format": "double"
+          },
+          "restores": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "restoredGb": {
+            "type": "number",
+            "format": "double"
+          },
+          "restore": {
+            "type": "number",
+            "format": "double"
+          },
+          "total": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "StorageCostReport": {
+        "required": [
+          "month",
+          "by",
+          "currency",
+          "pricesArePlaceholders",
+          "notice",
+          "daysCovered",
+          "daysInMonth",
+          "total",
+          "lines",
+          "unpriced",
+          "notes"
+        ],
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string"
+          },
+          "by": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "pricesArePlaceholders": {
+            "type": "boolean"
+          },
+          "notice": {
+            "type": "string"
+          },
+          "daysCovered": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "daysInMonth": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "number",
+            "format": "double"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StorageCostLine"
+            }
+          },
+          "unpriced": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "StorageTierCost": {
+        "required": [
+          "tier",
+          "provider",
+          "averageGb",
+          "cost",
+          "priced"
+        ],
+        "type": "object",
+        "properties": {
+          "tier": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "averageGb": {
+            "type": "number",
+            "format": "double"
+          },
+          "cost": {
+            "type": "number",
+            "format": "double"
+          },
+          "priced": {
+            "type": "boolean"
           }
         }
       },

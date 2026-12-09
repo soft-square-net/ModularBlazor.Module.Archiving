@@ -16,6 +16,10 @@ using soft.square.net.ModularBlazor.Abstractions;
 [assembly: MenuLink("retention", "Retention", "archiving/retention", Parent = "archiving", Icon = "shield", Order = 35)]
 [assembly: MenuLink("requests", "Access requests", "archiving/requests", Parent = "archiving", Icon = "key", Order = 27)]
 [assembly: MenuLink("deposits", "Deposits", "archiving/deposits", Parent = "archiving", Icon = "upload", Order = 25)]
+[assembly: MenuLink("restores", "Restores", "archiving/restores", Parent = "archiving", Icon = "history", Order = 36,
+    Permissions = new[] { "archiving.central.restore" })]
+[assembly: MenuLink("storage-costs", "Storage costs", "archiving/costs", Parent = "archiving", Icon = "shield", Order = 37,
+    Permissions = new[] { "archiving.central.restore", "archiving.central.manage" })]
 [assembly: MenuLink("curate", "Curate", "archiving/curate", Parent = "archiving", Icon = "auto_fix_high", Order = 35)]
 
 // "Deposit to central archive…" as a file handler of the platform's "open with" registry (IFileHandlers): offered by
