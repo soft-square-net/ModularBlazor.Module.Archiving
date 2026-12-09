@@ -167,9 +167,38 @@ is not hosted yet.
 - Texts, credits and rights travel with a deposit, but not back with a "use in a post" copy (Media has no write API for it).
 - No background sweeper (sends and copy checks are triggered by use), and per-deposit overrides are not stored for retries.
 
+## Access requests (phase A7)
+
+Metadata and previews are visible organisation-wide; **originals** follow the licence: a publication's own files and open ones
+(`OriginalsOpen`) are downloadable, anything else is *asked for*. A request lives in the archive tenant (`AccessRequest`) and goes
+through two steps: the **owner** publication decides first (its connector checks `archiving.collection.manage` locally), then the
+**central unit** (`archiving.central.approve`, or `.manage`; skipped when `Archiving:RequireCentralApproval` is `false`). An approval
+is a **timed grant** for the requesting publication (`ValidFrom`/`ValidTo`): `Archiving:DefaultAccessDays` (30) unless the owner or the
+request names days, never more than `Archiving:MaxAccessDays` (365). A grant never widens who *sees* a file and stops at once when the
+owner revokes it, the time ends, or the file is withdrawn. Purge of a file (D11a) will need the same two steps.
+
+| Where | Route |
+|---|---|
+| Central (cross-tenant, `archive.read`) | `POST /central/assets/{id}/requests`, `GET /central/requests?view=mine\|incoming\|central\|all`, `GET /central/requests/{id}`, `POST .../owner-decision`, `.../central-decision`, `.../cancel`, `.../revoke` |
+| Connector (the user's rights) | `POST /connector/archive/assets/{id}/requests`, `GET /connector/requests/mine`, `/incoming`, `POST /connector/requests/{id}/decision`, `/revoke`, `/cancel` |
+
+Events: `archiving.access-requested.v1` (when asked) and `archiving.access-decided.v1` (granted, refused, cancelled or revoked). The
+**Access requests** page (`/archiving/requests`) shows each side; the explorer place offers "Request the original" where the original is closed.
+
+**Notices.** The requester's publication raises a *My work* item (`archiving:access-decided`) the first time it reads a decision (when the
+Requests page or `GET /connector/requests/mine` is loaded). There is no owner work item: the centre cannot list the approvers of
+another publication, so the owner's inbox is the page.
+
+**Workflow (Elsa) is optional.** The module declares a workflow provider for the domain `archive` (`archive.request`; actions `approve`
+and `deny`; events `awaiting` (start) and `closed` (signal); routes under `/api/archiving/workflow`) and ships the default workflow
+`archiving-access-request` (*Ask user* to the holders of `archiving.central.approve` on `collection:{id}` or `archive:central`). Nothing in
+Module.Elsa changes. To use it: list the provider (`Elsa:Providers:archive = archiving`) and grant the domain's workflow identity
+`archiving.workflow.command`. Without it the same decision is made on the Requests page. Contract tests
+(`tests/WebApi.Modules.Archiving.WorkflowTests`) run the platform's kit over these routes.
+
 ## Not yet
 
-Central: access requests and the Explorer place (see above), a background import sweeper, and a Keywords-module lookup by
+Central: the Explorer place (see above), owner work items for requests, a request dialog (the place takes the reason as a parameter), a background import sweeper, and a Keywords-module lookup by
 `sameAs` (mapping is archive-local). Organization.Contracts with A4's `LinksAsync` is not published yet, so agreements are read
 over HTTP with a local DTO.
 

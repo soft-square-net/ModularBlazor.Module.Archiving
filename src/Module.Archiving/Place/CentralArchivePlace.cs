@@ -25,6 +25,7 @@ public sealed class CentralArchivePlace(IArchivingClient api)
     public const string PlaceId = "archive";
     public const string DownloadCommand = "download";
     public const string UseInPostCommand = "use-in-post";
+    public const string RequestAccessCommand = "request-access";
 
     private const string CollectionPrefix = "c:";
     private const string AssetPrefix = "a:";
@@ -106,11 +107,13 @@ public sealed class CentralArchivePlace(IArchivingClient api)
         [
             new(DownloadCommand, "Download", live && d.CanDownload),
             new(UseInPostCommand, "Use in a post", live && d.CanDownload && canUseInPost),
+            // The original is not open to this publication: ask for it (the owner decides, then the central unit).
+            new(RequestAccessCommand, "Request the original", live && !d.CanDownload),
         ];
     }
 
     /// <summary>Runs a menu command. "Use in a post" needs the post's folder (and optionally the post).</summary>
-    public async Task<PlaceCommandResult> RunAsync(string command, string id, Guid? folderId = null, int? postId = null, CancellationToken ct = default)
+    public async Task<PlaceCommandResult> RunAsync(string command, string id, Guid? folderId = null, int? postId = null, CancellationToken ct = default, string? reason = null, int? days = null)
     {
         if (!TryAsset(id, out var asset)) return new(Message: "Not an archive file.");
         switch (command)
@@ -122,6 +125,10 @@ public sealed class CentralArchivePlace(IArchivingClient api)
                 if (folderId is null) return new(Message: "Choose the post's folder first.");
                 var copy = await api.UseInPostAsync(asset, new UseInPostRequest { FolderId = folderId.Value, PostId = postId }, ct);
                 return new(Copy: copy);
+            case RequestAccessCommand:
+                if (string.IsNullOrWhiteSpace(reason)) return new(Message: "Say why the original is needed.");
+                var request = await api.RequestAccessAsync(asset, new RequestAccessBody { Reason = reason.Trim(), Days = days }, ct);
+                return new(Message: request.State == "Pending" ? "Requested: the owner decides first." : $"Request is {request.State}.");
             default:
                 return new(Message: $"Unknown command '{command}'.");
         }

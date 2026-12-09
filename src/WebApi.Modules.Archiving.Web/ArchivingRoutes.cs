@@ -1,6 +1,7 @@
 using Carter;
 using Central = soft.square.net.WebApi.Modules.Archiving.Web.Central;
 using ConnectorRoutes = soft.square.net.WebApi.Modules.Archiving.Web.Connector;
+using RequestRoutes = soft.square.net.WebApi.Modules.Archiving.Web.Requests;
 using Records = soft.square.net.WebApi.Modules.Archiving.Web.Records;
 using Retention = soft.square.net.WebApi.Modules.Archiving.Web.Retention;
 
@@ -39,6 +40,14 @@ public sealed class ArchivingRoutes : ICarterModule
         Central.BrowseCollectionsCentral.Map(central);
         Central.DownloadAssetCentral.Map(central);
         Central.CopyTicketCentral.Map(central);
+        // Access requests (A7): the owner decides, then the central unit; the grant is timed.
+        RequestRoutes.CreateAccessRequest.Map(central);
+        RequestRoutes.ListAccessRequests.Map(central);
+        RequestRoutes.GetAccessRequest.Map(central);
+        RequestRoutes.OwnerDecision.Map(central);
+        RequestRoutes.CentralDecision.Map(central);
+        RequestRoutes.CancelAccessRequest.Map(central);
+        RequestRoutes.RevokeAccessRequest.Map(central);
 
         // Takedowns, holds, retention and purges (A8).
         Retention.ReceiveNotice.Map(central);
@@ -82,5 +91,14 @@ public sealed class ArchivingRoutes : ICarterModule
         Retention.ListOwnPurges.Map(connector);
         Retention.ApproveOwnPurge.Map(connector);
         Retention.RejectOwnPurge.Map(connector);
+        RequestRoutes.RequestAccess.Map(connector);
+        RequestRoutes.MyRequests.Map(connector);
+        RequestRoutes.IncomingRequests.Map(connector);
+        RequestRoutes.DecideIncoming.Map(connector);
+        RequestRoutes.RevokeIncoming.Map(connector);
+        RequestRoutes.CancelMyRequest.Map(connector);
+
+        // The archive as a workflow provider of the domain "archive" (/api/archiving/workflow/...): the engine's own identity calls these.
+        RequestRoutes.RequestWorkflowRoutes.Map(app);
     }
 }
