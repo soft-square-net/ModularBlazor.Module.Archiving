@@ -34,12 +34,16 @@ internal sealed class OrganizationAgreementSource(ArchiveGateway gateway, Agreem
                 return null;
             }
             var links = await response.Content.ReadFromJsonAsync<List<LinkWire>>(Json, ct) ?? [];
-            // A link names the two seeds, an agreement the two tenants: the central service knows which tenant a seed made.
-            var tenants = await SeedTenantsAsync(http, ct);
-            string TenantOf(string? seed) => seed is { Length: > 0 } && tenants.TryGetValue(seed, out var id) ? id : seed ?? "";
+            // A link carries the tenant ids of its two sides (Organization.Contracts preview.3). One an older service wrote has none:
+            // only then are the deployment's seeds read to map a seed to the tenant it made.
+            var tenants = links.Any(l => l.FromTenantId is not { Length: > 0 } || l.ToTenantId is not { Length: > 0 })
+                ? await SeedTenantsAsync(http, ct)
+                : new Dictionary<string, string>();
+            string TenantOf(string? tenantId, string? seed) =>
+                tenantId is { Length: > 0 } ? tenantId : seed is { Length: > 0 } && tenants.TryGetValue(seed, out var id) ? id : seed ?? "";
             IReadOnlyList<Agreement> agreements =
             [
-                .. links.Select(l => new Agreement(l.Id, TenantOf(l.FromSeedId), TenantOf(l.ToSeedId), l.State ?? "", l.Capabilities ?? [], l.Settings?.DefaultVisibility,
+                .. links.Select(l => new Agreement(l.Id, TenantOf(l.FromTenantId, l.FromSeedId), TenantOf(l.ToTenantId, l.ToSeedId), l.State ?? "", l.Capabilities ?? [], l.Settings?.DefaultVisibility,
                     l.Settings?.CollectionQuotaBytes, l.RequestedAt, l.DecidedAt, l.RevokedAt))
             ];
             cache.Set(tenant, agreements, TimeSpan.FromSeconds(Math.Max(0, options.Value.AgreementCacheSeconds)));
@@ -53,10 +57,10 @@ internal sealed class OrganizationAgreementSource(ArchiveGateway gateway, Agreem
     }
 
     /// <summary>
-    /// Seed id → tenant id, from the central service's deployment seeds (<c>GET /api/organization/seeds?deployment=</c>, which only
-    /// the connectors' service clients may read: list this module's service client in <c>Organization:ServiceClients</c>). Needs
-    /// <c>Archiving:DeploymentId</c>; without it, or when the call fails, a seed id stands for itself (the ids match when a seed is
-    /// named after its tenant, as in the unit tests).
+    /// Fallback for a link without tenant ids (one an older Organization service wrote, until it changes): seed id → tenant id, from the
+    /// central service's deployment seeds (<c>GET /api/organization/seeds?deployment=</c>, which only the connectors' service clients may
+    /// read: list this module's service client in <c>Organization:ServiceClients</c>). Needs <c>Archiving:DeploymentId</c>; without it, or
+    /// when the call fails, a seed id stands for itself (the ids match when a seed is named after its tenant, as in the unit tests).
     /// </summary>
     private async Task<IReadOnlyDictionary<string, string>> SeedTenantsAsync(HttpClient http, CancellationToken ct)
     {
@@ -83,7 +87,7 @@ internal sealed class OrganizationAgreementSource(ArchiveGateway gateway, Agreem
     private sealed record SeedWire(string? Id, string? TenantId);
 
     private sealed record LinkWire(Guid Id, string? FromSeedId, string? ToSeedId, string? State, List<string>? Capabilities, SettingsWire? Settings,
-        DateTimeOffset? RequestedAt, DateTimeOffset? DecidedAt, DateTimeOffset? RevokedAt);
+        DateTimeOffset? RequestedAt, DateTimeOffset? DecidedAt, DateTimeOffset? RevokedAt, string? FromTenantId = null, string? ToTenantId = null);
 
     private sealed record SettingsWire(string? DefaultVisibility, long? CollectionQuotaBytes);
 }

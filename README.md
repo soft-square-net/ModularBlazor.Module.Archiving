@@ -123,10 +123,12 @@ Settings: `Archiving:Mode`, `Archiving:ServiceAuthority`, `Archiving:ServiceClie
 `storage.lifecycle`) and `Archiving:AgreementCacheSeconds`. The service client's **secret** is not a module setting: set
 `Archiving:ServiceClientSecret` in the host's configuration/secrets. MinIO only for local runs; no real AWS keys.
 
-**Seeds and tenants.** An Organization link names two *seeds*, an agreement two *tenants*. Set `Archiving:DeploymentId` (the host's
-`Platform:DeploymentId`) and list the module's service client in the central service's `Organization:ServiceClients`: the archive then reads
-`GET /api/organization/seeds?deployment=` and maps each seed to the tenant it made. Without the setting a seed id is taken as the tenant id
-(only right when a seed is named after its tenant). In the archive tenant the service client also needs rights on Storage's folders to make
+**Seeds and tenants.** An Organization link carries the tenant id of each side (Organization preview.3 or newer: `fromTenantId`,
+`toTenantId`), and the archive compares those; nothing to configure. Only for a link an older Organization service wrote (no tenant ids
+until it changes) the archive still falls back to mapping seeds to tenants: set `Archiving:DeploymentId` (the host's `Platform:DeploymentId`)
+and list the module's service client in the central service's `Organization:ServiceClients`, and it reads
+`GET /api/organization/seeds?deployment=`; without the setting a seed id is taken as the tenant id (only right when a seed is named after
+its tenant). In the archive tenant the service client also needs rights on Storage's folders to make
 the collection folders (`storage.admin`, or a share of the Files root), and someone must open Files (`GET /api/storage/roots`) once so the
 tenant's shared root exists.
 
