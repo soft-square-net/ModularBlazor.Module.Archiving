@@ -34,6 +34,7 @@ public sealed class ArchivingRoutes : ICarterModule
         Central.ListCollections.Map(central);
         Central.RenameCollection.Map(central);
         Central.Sync.Map(central);
+        Central.ImportLegacyManifest.Map(central);
         Central.ListActivity.Map(central);
         Central.ListMappings.Map(central);
         Central.ConfirmMapping.Map(central);
@@ -83,6 +84,10 @@ public sealed class ArchivingRoutes : ICarterModule
         ConnectorRoutes.DeleteRule.Map(connector);
         ConnectorRoutes.DepositFiles.Map(connector);
         ConnectorRoutes.SendDeposits.Map(connector);
+        ConnectorRoutes.GetBackfill.Map(connector);
+        ConnectorRoutes.StartBackfill.Map(connector);
+        ConnectorRoutes.RunBackfill.Map(connector);
+        ConnectorRoutes.ControlBackfill.Map(connector);
         ConnectorRoutes.ListDeposits.Map(connector);
         ConnectorRoutes.GetDepositStatus.Map(connector);
         ConnectorRoutes.GetLog.Map(connector);

@@ -41,6 +41,7 @@ public static class ServiceConfigs
         services.AddScoped<ConnectorLogger>();
         services.AddScoped<DepositService>();
         services.AddScoped<RuleDeposits>();
+        services.AddScoped<BackfillRunner>();
         services.AddScoped<ContentPostHandler>();
 
         // Takedowns, holds, retention and purges (A8).

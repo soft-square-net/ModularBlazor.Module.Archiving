@@ -65,10 +65,10 @@ public sealed class RuleDeposits(IConnectorStore store, IOwnStorage storage, IMe
         await SendAsync(queued, ct);
     }
 
-    private bool Active() => guard.Options.IsConnector && guard.CentralTenant is not null;
+    private bool Active() => guard.IsConnector && guard.CentralTenant is not null;
 
     /// <summary>The rule's size and licence filters (the licence is read from Media only when the rule filters on it).</summary>
-    private async Task<bool> AllowedAsync(RuleDto rule, OwnFile file, CancellationToken ct)
+    internal async Task<bool> AllowedAsync(RuleDto rule, OwnFile file, CancellationToken ct)
     {
         if (rule.MaxBytes is { } max && file.Size > max) return false;
         if (rule.Licences.Count == 0) return true;
@@ -92,7 +92,7 @@ public sealed class RuleDeposits(IConnectorStore store, IOwnStorage storage, IMe
 /// and, in Connector mode, queue the deposits of the files a live post pins; Storage's new file versions feed the folder rules.
 /// One handler for every subscription, so the order is fixed: the archive first, the deposits after it.
 /// </summary>
-public sealed class ArchivingEventHandler(ContentPostHandler posts, RuleDeposits rules, RetentionEventHandler takedowns, IOptions<ArchivingOptions> options, ILogger<ArchivingEventHandler> log) : IIntegrationEventHandler
+public sealed class ArchivingEventHandler(ContentPostHandler posts, RuleDeposits rules, RetentionEventHandler takedowns, ConnectorGuard guard, ILogger<ArchivingEventHandler> log) : IIntegrationEventHandler
 {
     public async Task HandleAsync(IntegrationEnvelope envelope, CancellationToken ct)
     {
@@ -123,7 +123,7 @@ public sealed class ArchivingEventHandler(ContentPostHandler posts, RuleDeposits
     /// </summary>
     private async Task Quietly(Func<Task> deposit, IntegrationEnvelope envelope, CancellationToken ct)
     {
-        if (!options.Value.IsConnector) return;
+        if (!guard.IsConnector) return;
         try { await deposit(); }
         catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
         {

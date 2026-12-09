@@ -108,6 +108,14 @@ public interface IConnectorStore
 
     Task<(IReadOnlyList<ConnectorLog> Entries, int Total)> LogAsync(int skip, int take, CancellationToken ct);
 
+    Task<BackfillJob?> BackfillAsync(Guid id, CancellationToken ct);
+
+    /// <summary>The running or paused backfill (at most one), if any.</summary>
+    Task<BackfillJob?> ActiveBackfillAsync(CancellationToken ct);
+
+    /// <summary>The backfills, newest first.</summary>
+    Task<IReadOnlyList<BackfillJob>> BackfillsAsync(int take, CancellationToken ct);
+
     void Add<T>(T entity) where T : class;
 
     void Remove<T>(T entity) where T : class;

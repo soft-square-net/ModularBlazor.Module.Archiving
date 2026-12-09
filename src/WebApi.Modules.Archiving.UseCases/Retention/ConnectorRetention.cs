@@ -21,7 +21,7 @@ public sealed class OwnerNotices(IConnectorStore connector, IRetentionStore rete
     /// <summary>A file was withdrawn or reinstated here. Only a file this publication deposited matters to the centre.</summary>
     public async Task OnStorageAsync(string kind, StorageWithdrawalData data, CancellationToken ct)
     {
-        if (!guard.Options.IsConnector || guard.CentralTenant is null) return;
+        if (!guard.IsConnector || guard.CentralTenant is null) return;
         var deposited = (await connector.SentOfFilesAsync([data.ItemId.ToString("D")], ct)).Where(d => d.AssetId is not null || d.State != SentState.Refused).ToList();
         if (deposited.Count == 0 || (data.Version is { } version && deposited.All(d => d.SourceVersion != version))) return;
         var notice = OwnerNotice.Queue(kind, data.ItemId.ToString("D"), data.Version, data.Reason ?? kind, guard.Now);
@@ -48,7 +48,7 @@ public sealed class OwnerNotices(IConnectorStore connector, IRetentionStore rete
     /// <summary>Sends what is waiting (at most <paramref name="take"/>); returns how many were delivered.</summary>
     public async Task<int> SendPendingAsync(CentralAuth auth, int take, CancellationToken ct)
     {
-        if (!guard.Options.IsConnector || !central.Configured) return 0;
+        if (!guard.IsConnector || !central.Configured) return 0;
         var delivered = 0;
         foreach (var notice in await retention.PendingNoticesAsync(take, ct))
         {

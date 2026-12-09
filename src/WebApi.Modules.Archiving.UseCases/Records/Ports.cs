@@ -16,6 +16,9 @@ public interface IArchiveStore
 
     Task<ArchiveRecord?> RecordAsync(Guid id, CancellationToken ct);
 
+    /// <summary>The live records of posts after <paramref name="afterPostId"/>, by post id: the backfill's walk.</summary>
+    Task<IReadOnlyList<ArchiveRecord>> LiveRecordsAfterAsync(int afterPostId, int take, CancellationToken ct);
+
     /// <summary>A page of records, the most recently changed first, and how many match.</summary>
     Task<(IReadOnlyList<ArchiveRecord> Records, int Total)> SearchAsync(RecordFilter filter, CancellationToken ct);
 

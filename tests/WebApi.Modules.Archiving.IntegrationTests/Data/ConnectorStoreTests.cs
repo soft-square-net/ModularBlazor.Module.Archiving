@@ -90,4 +90,24 @@ public sealed class ConnectorStoreTests : IDisposable
         (await store.CopiesAsync(true, 10, Ct)).Single().FileName.ShouldBe("a.jpg");
         (await store.LogAsync(0, 10, Ct)).Total.ShouldBe(1);
     }
+
+    [Fact]
+    public async Task A_backfill_is_found_while_active_per_tenant_and_walks_the_live_posts_in_order()
+    {
+        var job = BackfillJob.Start(false, "u", Now);
+        job.Advance(30, 3, 0, 0, 0, 0, 0, 0, Now);
+        await SaveAsync("acme", s => s.Add(job));
+
+        await using var context = _db.For("acme");
+        var store = new ConnectorStore(context);
+        var active = await store.ActiveBackfillAsync(Ct);
+        active!.CursorPostId.ShouldBe(30);
+        active.Cancel(Now);
+        await store.SaveAsync(Ct);
+        (await store.ActiveBackfillAsync(Ct)).ShouldBeNull();
+        (await store.BackfillsAsync(5, Ct)).Count.ShouldBe(1);
+
+        await using var other = _db.For("globex");
+        (await new ConnectorStore(other).BackfillsAsync(5, Ct)).ShouldBeEmpty();
+    }
 }

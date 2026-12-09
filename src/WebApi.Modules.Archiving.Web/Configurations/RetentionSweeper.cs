@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Modules.Archiving.UseCases;
+using soft.square.net.WebApi.Modules.Archiving.UseCases.Central;
 using soft.square.net.WebApi.Modules.Archiving.UseCases.Connector;
 using soft.square.net.WebApi.Modules.Archiving.UseCases.Retention;
 
@@ -45,7 +46,7 @@ internal sealed class RetentionSweeper(IServiceProvider services, ITenantDirecto
             {
                 await using var scope = services.CreateTenantScope(tenant);
                 var provider = scope.ServiceProvider;
-                if (provider.GetRequiredService<IOptions<ArchivingOptions>>().Value.IsCentral)
+                if (provider.GetRequiredService<CentralGuard>().IsCentral)
                 {
                     var done = await provider.GetRequiredService<RetentionSweep>().RunAsync(ct);
                     if (done.Raised + done.Purged != 0)
@@ -55,7 +56,12 @@ internal sealed class RetentionSweeper(IServiceProvider services, ITenantDirecto
                 {
                     var guard = provider.GetRequiredService<ConnectorGuard>();
                     if (guard.CentralTenant is not null && guard.ServiceClientConfigured)
+                    {
                         await provider.GetRequiredService<OwnerNotices>().SendPendingAsync(CentralAuth.Service, 50, ct);
+                        // A running backfill goes on with the module's own sign-in (a few steps a sweep; people can press Run for more).
+                        if (await provider.GetRequiredService<BackfillRunner>().RunAsync(CentralAuth.Service, 20, ct) is { } job)
+                            _log.LogInformation("Archiving backfill of {Tenant}: {State}, {Posts} post(s) done, {Sent} file version(s) sent, {Waiting} waiting.", tenant.Id, job.State, job.Posts, job.Sent, job.Waiting);
+                    }
                 }
             }
             catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)

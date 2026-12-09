@@ -38,6 +38,7 @@ public sealed class ArchivingDbContext(DbContextOptions<ArchivingDbContext> opti
     public DbSet<SentDeposit> SentDeposits => Set<SentDeposit>();
     public DbSet<CentralCopy> Copies => Set<CentralCopy>();
     public DbSet<ConnectorLog> ConnectorLogs => Set<ConnectorLog>();
+    public DbSet<BackfillJob> BackfillJobs => Set<BackfillJob>();
 
     // Access requests (D5a): in the archive tenant, the requests with the workflow's notices and applied commands; in a publication, the notices of what it was told.
     public DbSet<AccessRequest> AccessRequests => Set<AccessRequest>();

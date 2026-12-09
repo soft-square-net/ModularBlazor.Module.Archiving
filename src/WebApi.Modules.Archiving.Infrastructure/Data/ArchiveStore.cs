@@ -13,6 +13,9 @@ internal sealed class ArchiveStore(ArchivingDbContext db) : IArchiveStore
 
     public Task<ArchiveRecord?> RecordAsync(Guid id, CancellationToken ct) => db.Records.FirstOrDefaultAsync(r => r.Id == id, ct);
 
+    public async Task<IReadOnlyList<ArchiveRecord>> LiveRecordsAfterAsync(int afterPostId, int take, CancellationToken ct) =>
+        await db.Records.AsNoTracking().Where(r => r.State == RecordState.Live && r.PostId > afterPostId).OrderBy(r => r.PostId).Take(take).ToListAsync(ct);
+
     public async Task<(IReadOnlyList<ArchiveRecord> Records, int Total)> SearchAsync(RecordFilter filter, CancellationToken ct)
     {
         var query = db.Records.AsNoTracking();

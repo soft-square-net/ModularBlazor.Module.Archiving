@@ -57,9 +57,9 @@ public static class CentralMessages
 }
 
 /// <summary>The mode switch and the clock, for every central use case.</summary>
-public sealed class CentralGuard(IOptions<ArchivingOptions> options, TimeProvider clock)
+public sealed class CentralGuard(IOptions<ArchivingOptions> options, TimeProvider clock, ITenantContext? tenant = null)
 {
-    public bool IsCentral => options.Value.IsCentral;
+    public bool IsCentral => options.Value.IsCentralFor(tenant?.TenantId);
 
     public DateTimeOffset Now => clock.GetUtcNow();
 
