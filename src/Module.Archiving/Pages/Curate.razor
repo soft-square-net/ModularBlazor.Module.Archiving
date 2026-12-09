@@ -1,0 +1,244 @@
+@page "/archiving/curate"
+@inherits CentralPageBase
+
+@*
+  Curation in the Central archive (archiving.central.curate): search the catalogue (GET /api/archiving/central/catalog: the index when the
+  archive has one, else SQL), then ask the assistant to describe a stored file. What comes back is only a SUGGESTION: it is shown next to
+  what the file has, with a checkbox per proposal, and nothing changes until you press "Apply the picked". Only empty fields are filled; a
+  text that is already there is never replaced.
+*@
+
+<PageHeader Title="@L["Curate"]" />
+
+<div class="mud-container mn-page">
+  <header class="mn-header">
+    <p class="mud-typography mud-typography-body1 mn-muted">
+      @L["Find files and let the assistant suggest descriptions and keywords. You decide what is kept."]
+    </p>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 mn-error" role="alert">@Error</p>
+  }
+
+  @if (NotCentral)
+  {
+    <p class="mud-typography mud-typography-body2 mn-muted">@L["This archive does not run in Central mode."]</p>
+  }
+  else
+  {
+    <form class="mn-actions" @onsubmit="SearchAsync" @onsubmit:preventDefault>
+      <input type="search" class="mud-input-slot" @bind="_text" aria-label="@L["Search"]" placeholder="@L["file name, title, keyword or credit"]" />
+      <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Search"]</button>
+    </form>
+
+    <section class="mud-paper mud-elevation-1 mn-card">
+      <table class="mn-table">
+        <thead><tr><th>@L["File"]</th><th>@L["Title"]</th><th>@L["State"]</th><th>@L["Visibility"]</th><th></th></tr></thead>
+        <tbody>
+          @foreach (var a in _assets)
+          {
+            var asset = a;
+            <tr class="@(_current?.Id == asset.Id ? "mn-selected" : null)">
+              <td><code dir="ltr">@asset.FileName</code></td>
+              <td>@(asset.Titles.Count == 0 ? "—" : string.Join(" / ", asset.Titles.Values))</td>
+              <td>@StateName(asset.State)</td>
+              <td>@asset.Visibility</td>
+              <td class="mn-row-actions">
+                <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="() => SuggestAsync(asset)"
+                        disabled="@(Busy || asset.State != StoredState)"
+                        title="@L["Ask the assistant to describe this file. Nothing is changed until you apply what you pick."]">@L["Suggest with AI"]</button>
+              </td>
+            </tr>
+          }
+          @if (_searched && _assets.Count == 0)
+          {
+            <tr><td colspan="5" class="mn-muted">@L["No files found."]</td></tr>
+          }
+        </tbody>
+      </table>
+      @if (_searched && _total > _assets.Count)
+      {
+        <p class="mud-typography mud-typography-caption mn-muted">@L["Showing {0} of {1}.", _assets.Count, _total]</p>
+      }
+    </section>
+
+    @if (_current is not null && _suggestion is not null)
+    {
+      <section class="mud-paper mud-elevation-1 mn-card" aria-live="polite">
+        <h2 class="mud-typography mud-typography-h6">@L["Suggestion for {0}", _current.FileName]</h2>
+        @if (_suggestion.Status == "running")
+        {
+          <p class="mud-typography mud-typography-body2 mn-muted">@L["The assistant is still working. Try again in a moment."]</p>
+        }
+        else if (_suggestion.Status == "failed")
+        {
+          <p class="mud-typography mud-typography-body2 mn-error" role="alert">@(_suggestion.Message ?? L["The assistant could not describe this file."].Value)</p>
+        }
+        else if (_suggestion.Texts.Count == 0 && _suggestion.Keywords.Count == 0)
+        {
+          <p class="mud-typography mud-typography-body2 mn-muted">@(_suggestion.Message ?? L["The assistant has nothing to add: the texts are written."].Value)</p>
+        }
+        else
+        {
+          <p class="mud-typography mud-typography-caption mn-muted">@L["A suggestion only. Only empty fields are filled; keep what you want."]</p>
+          <ul class="mn-suggestions">
+            @for (var i = 0; i < _suggestion.Texts.Count; i++)
+            {
+              var index = i;
+              var t = _suggestion.Texts[index];
+              <li>
+                <label>
+                  <input type="checkbox" checked="@_pickedTexts.Contains(index)" @onchange="e => Pick(_pickedTexts, index, (bool)e.Value!)" />
+                  <strong>@L[t.Field == "title" ? "Title" : "Description"] (@t.Language)</strong>:
+                  <span dir="auto">@t.Value</span>
+                  @if (t.Basis is { Length: > 0 }) { <small class="mn-muted"> — @L[t.Basis == "translation" ? "translated" : "drafted"]</small> }
+                </label>
+              </li>
+            }
+            @for (var i = 0; i < _suggestion.Keywords.Count; i++)
+            {
+              var index = i;
+              var k = _suggestion.Keywords[index];
+              <li>
+                <label>
+                  <input type="checkbox" checked="@_pickedKeywords.Contains(index)" @onchange="e => Pick(_pickedKeywords, index, (bool)e.Value!)" />
+                  <strong>@L["Keyword"] (@k.Language)</strong>: <span dir="auto">@k.Name</span>
+                  <small class="mn-muted"> — @(k.Known ? L["in the archive"].Value : L["new: will be flagged for the archivists"].Value)</small>
+                </label>
+              </li>
+            }
+          </ul>
+          <div class="mn-actions">
+            <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="ApplyAsync"
+                    disabled="@(Busy || _pickedTexts.Count + _pickedKeywords.Count == 0)">@L["Apply the picked"]</button>
+            <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="Discard" disabled="@Busy">@L["Discard"]</button>
+          </div>
+        }
+        @if (_suggestion.Status == "running")
+        {
+          <div class="mn-actions">
+            <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="CheckAsync" disabled="@Busy">@L["Check again"]</button>
+          </div>
+        }
+      </section>
+    }
+  }
+</div>
+
+@code {
+  /// <summary>The API's AssetState numbers: 0 Importing, 1 Stored, 2 Failed, 3 Withdrawn.</summary>
+  private const int StoredState = 1;
+
+  private string StateName(int state) => L[state switch { 0 => "Importing", 1 => "Stored", 2 => "Failed", 3 => "Withdrawn", _ => "Unknown" }].Value;
+
+  private string _text = "";
+  private IReadOnlyList<AssetSummary> _assets = [];
+  private int _total;
+  private bool _searched;
+  private AssetSummary? _current;
+  private string? _jobId;
+  private DescribeSuggestion? _suggestion;
+  private readonly HashSet<int> _pickedTexts = [];
+  private readonly HashSet<int> _pickedKeywords = [];
+
+  /// <summary>How long the page waits for a job before it offers "Check again" (the assistant may be queued behind others).</summary>
+  internal static TimeSpan Patience { get; set; } = TimeSpan.FromSeconds(45);
+  internal static TimeSpan Poll { get; set; } = TimeSpan.FromSeconds(1.5);
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender) await LoadStatusAsync();
+  }
+
+  private async Task SearchAsync()
+  {
+    var text = _text.Trim();
+    await RunAsync(async () =>
+    {
+      var page = await Api.SearchCatalogAsync(text: text.Length == 0 ? null : text, pageSize: 25);
+      _assets = page.Assets;
+      _total = page.Total;
+      _searched = true;
+      Discard();
+    });
+  }
+
+  private async Task SuggestAsync(AssetSummary asset)
+  {
+    _current = asset;
+    _suggestion = null;
+    _pickedTexts.Clear();
+    _pickedKeywords.Clear();
+    await RunAsync(async () =>
+    {
+      var started = await Api.StartDescribeAsync(asset.Id, new DescribeRequest { Culture = "ar" });
+      _jobId = started.JobId;
+      var until = DateTime.UtcNow + Patience;
+      do
+      {
+        _suggestion = await Api.GetDescribeAsync(asset.Id, started.JobId);
+        if (_suggestion.Status != "running") break;
+        await Task.Delay(Poll);
+      } while (DateTime.UtcNow < until);
+      PickAll();
+    });
+  }
+
+  private async Task CheckAsync()
+  {
+    if (_current is null || _jobId is null) return;
+    await RunAsync(async () =>
+    {
+      _suggestion = await Api.GetDescribeAsync(_current.Id, _jobId);
+      PickAll();
+    });
+  }
+
+  /// <summary>Everything is offered ticked: the curator unticks what to leave out, and nothing is saved until Apply.</summary>
+  private void PickAll()
+  {
+    _pickedTexts.Clear();
+    _pickedKeywords.Clear();
+    if (_suggestion is not { Status: "done" }) return;
+    for (var i = 0; i < _suggestion.Texts.Count; i++) _pickedTexts.Add(i);
+    for (var i = 0; i < _suggestion.Keywords.Count; i++) _pickedKeywords.Add(i);
+  }
+
+  private static void Pick(HashSet<int> set, int index, bool on)
+  {
+    if (on) set.Add(index);
+    else set.Remove(index);
+  }
+
+  private async Task ApplyAsync()
+  {
+    if (_current is null || _suggestion is null) return;
+    var picked = _suggestion.Texts.Where((_, i) => _pickedTexts.Contains(i)).ToList();
+    var texts = picked.GroupBy(t => t.Language).Select(g => new AcceptedText
+    {
+      Language = g.Key,
+      Title = g.FirstOrDefault(t => t.Field == "title")?.Value,
+      Description = g.FirstOrDefault(t => t.Field == "description")?.Value
+    }).ToList();
+    var keywords = _suggestion.Keywords.Where((_, i) => _pickedKeywords.Contains(i)).Select(k => new NamedConcept { Name = k.Name, Language = k.Language }).ToList();
+    var asset = _current;
+    await RunAsync(async () =>
+    {
+      var detail = await Api.AcceptSuggestionAsync(asset.Id, new AcceptRequest { Texts = texts, Keywords = keywords });
+      _assets = [.. _assets.Select(a => a.Id == asset.Id ? detail.Summary : a)];
+      Discard();
+      await MudTail.ToastAsync(L["Applied. The file's description is updated."], "success");
+    });
+  }
+
+  private void Discard()
+  {
+    _current = null;
+    _jobId = null;
+    _suggestion = null;
+    _pickedTexts.Clear();
+    _pickedKeywords.Clear();
+  }
+}

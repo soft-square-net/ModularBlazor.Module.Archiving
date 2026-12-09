@@ -30,7 +30,10 @@ public sealed class ArchivingModule : IRuntimeModule
             ["Archiving:AgreementCacheSeconds"] = "30",
             // Connector mode: the central archive's tenant (empty: this publication has none) and how many deposits one publish event sends at once.
             ["Archiving:CentralTenant"] = "",
-            ["Archiving:MaxDepositsPerEvent"] = "20"
+            ["Archiving:MaxDepositsPerEvent"] = "20",
+            // Central mode: the archive's OpenSearch (empty: the catalogue is searched in SQL) and the prefix of its index names.
+            ["Archiving:OpenSearchUrl"] = "",
+            ["Archiving:SearchIndexPrefix"] = "mb-archive"
         },
         Permissions = ArchivingPermissions.All,
         // The central archive imports files into its own Storage: the host grants the service client storage.lifecycle in each tenant (when a client id is set).

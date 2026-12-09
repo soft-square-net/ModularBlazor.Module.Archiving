@@ -14,6 +14,7 @@ using soft.square.net.ModularBlazor.Abstractions;
 [assembly: MenuLink("collections", "Collections", "archiving/collections", Parent = "archiving", Icon = "folders", Order = 30)]
 [assembly: MenuLink("activity", "Activity", "archiving/activity", Parent = "archiving", Icon = "history", Order = 40)]
 [assembly: MenuLink("deposits", "Deposits", "archiving/deposits", Parent = "archiving", Icon = "upload", Order = 25)]
+[assembly: MenuLink("curate", "Curate", "archiving/curate", Parent = "archiving", Icon = "auto_fix_high", Order = 35)]
 
 // "Deposit to central archive…" as a file handler of the platform's "open with" registry (IFileHandlers): offered by
 // Storage's explorer on any selection of files (Connector mode: the dialog says so where the archive is not one).

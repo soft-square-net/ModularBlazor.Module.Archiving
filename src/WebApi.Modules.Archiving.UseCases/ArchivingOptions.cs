@@ -58,6 +58,19 @@ public sealed class ArchivingOptions
     /// <summary>A deposit whose import never started (a crash between the two writes) is given up after this many minutes.</summary>
     public int ImportStartGraceMinutes { get; set; } = 15;
 
+    /// <summary>
+    /// The archive's own OpenSearch cluster (Central mode), e.g. <c>http://opensearch:9200</c>; a user and password in it become basic
+    /// authentication. Empty: no index, the catalogue is searched in SQL (<c>ICentralStore.SearchAssetsAsync</c>). The index is derived data:
+    /// the database decides what a caller may see, and a stale or lost index only costs search quality.
+    /// </summary>
+    public string? OpenSearchUrl { get; set; }
+
+    /// <summary>Keeps environments apart on a shared cluster; the alias is <c>{prefix}-{tenant}-assets</c>.</summary>
+    public string SearchIndexPrefix { get; set; } = "mb-archive";
+
+    /// <summary>Files per step of a rebuild of the index.</summary>
+    public int SearchReindexBatch { get; set; } = 200;
+
     public bool IsCentral => string.Equals(Mode, ArchivingModes.Central, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The module runs as a publication's connector (the default mode).</summary>

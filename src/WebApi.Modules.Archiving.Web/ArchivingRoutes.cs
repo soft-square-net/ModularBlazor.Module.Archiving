@@ -38,6 +38,10 @@ public sealed class ArchivingRoutes : ICarterModule
         Central.BrowseCollectionsCentral.Map(central);
         Central.DownloadAssetCentral.Map(central);
         Central.CopyTicketCentral.Map(central);
+        Central.ReindexAssets.Map(central);
+        Central.StartDescribe.Map(central);
+        Central.GetDescribe.Map(central);
+        Central.AcceptSuggestion.Map(central);
 
         // The publication's connector to the central archive (Archiving:Mode = Connector, the default): every endpoint answers 404 in the archive's own tenant.
         var connector = app.MapGroup("/connector").WithTags("Connector").AddEndpointFilter<ArchivingProblemsFilter>();

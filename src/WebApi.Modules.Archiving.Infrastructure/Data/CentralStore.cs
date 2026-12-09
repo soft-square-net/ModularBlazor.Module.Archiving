@@ -5,7 +5,8 @@ using soft.square.net.WebApi.Modules.Archiving.UseCases.Central;
 namespace soft.square.net.WebApi.Modules.Archiving.Infrastructure.Data;
 
 /// <summary><see cref="ICentralStore"/> on the request's <see cref="ArchivingDbContext"/> (the archive tenant's database).</summary>
-internal sealed class CentralStore(ArchivingDbContext db) : ICentralStore
+/// <param name="indexSync">Keeps the search index in step with every save (null in a plain store, as in tests: no index).</param>
+internal sealed class CentralStore(ArchivingDbContext db, Search.AssetIndexSync? indexSync = null) : ICentralStore
 {
     public Task<Collection?> CollectionAsync(Guid id, CancellationToken ct) => db.Collections.FirstOrDefaultAsync(c => c.Id == id, ct);
 
@@ -111,13 +112,20 @@ internal sealed class CentralStore(ArchivingDbContext db) : ICentralStore
 
     public void Add<T>(T entity) where T : class => db.Add(entity);
 
-    public Task SaveAsync(CancellationToken ct) => db.SaveChangesAsync(ct);
+    public async Task SaveAsync(CancellationToken ct)
+    {
+        indexSync?.Capture();
+        await db.SaveChangesAsync(ct);
+        if (indexSync is not null) await indexSync.FlushAsync(ct);
+    }
 
     public async Task<bool> TrySaveAsync(CancellationToken ct)
     {
         try
         {
+            indexSync?.Capture();
             await db.SaveChangesAsync(ct);
+            if (indexSync is not null) await indexSync.FlushAsync(ct);
             return true;
         }
         catch (DbUpdateException e) when (e is not DbUpdateConcurrencyException)

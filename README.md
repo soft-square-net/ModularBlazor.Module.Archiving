@@ -167,6 +167,55 @@ is not hosted yet.
 - Texts, credits and rights travel with a deposit, but not back with a "use in a post" copy (Media has no write API for it).
 - No background sweeper (sends and copy checks are triggered by use), and per-deposit overrides are not stored for retries.
 
+## Search and AI curation (phase A9)
+
+**The index.** With `Archiving:OpenSearchUrl` set, the central archive keeps an OpenSearch index of its files (one index per
+archive tenant, behind the alias `{Archiving:SearchIndexPrefix}-{tenant}-assets`, written by the module itself; default prefix
+`mb-archive`). Every text field (file name, titles, descriptions, credit, the **names** of keywords and terms, links) is indexed folded
+(the Arabic spelling folding of `SearchText`, including ة→ه), with Arabic and English stemming. `GET /central/catalog` uses it when there
+is one: ranked by relevance for a text, newest deposit first otherwise; every word must match. Without the setting, when the cluster does
+not answer, and for pages deeper than 10 000 results, the catalogue is searched in SQL as before (same answers, not ranked). The index
+follows every save of an asset (a deposit, an import finishing, curation, narrowing, withdrawal and what later phases add) through
+`CentralStore`; a failed index write is logged and never fails the request.
+
+**Security trimming: a user never sees a file they may not see.** Three layers, each enough alone:
+
+1. The query. A publication's query always carries a filter (never a score) that is the index form of `AssetAccess.CanSee`: its own files
+   in any state, the others' only when `stored` and `organization`-wide, or `publications` naming it; an empty viewer matches nothing.
+   The caller's text is only ever a value of `multi_match` clauses, never query syntax (`AssetSearchQuery`).
+2. The database. Every hit is read again from the database and shown only if `AssetAccess.CanSee` says so (`AssetSearcher`). A stale
+   index (a missed narrowing or withdrawal), a restored snapshot or a tampered document can lose a file from a page, never show one.
+3. The caller. A cross-tenant caller needs an Active agreement with `archive.read` before anything is searched (unchanged from A5).
+
+The index is derived data: after losing it, or a change of `AssetIndexDefinition.MappingVersion`, rebuild it with
+`POST /central/search/reindex` (`archiving.central.manage`): call without a cursor (drops and makes the index), then with each answer's
+`next` until it is null. Writes made while the cluster was down are not queued: rebuild after an outage.
+
+**AI describe in curation.** In the archive tenant a curator (`archiving.central.curate`) can ask the Ai module's media describe job
+(Media's "Suggest with AI", `POST /api/ai/media/describe`) about a **stored** file. It is called through the gateway with the curator's own
+token (Ai needs `ai.use` and applies the tenant's `media` policy; Off means no model call), and sends what the file has now, so only
+empty fields are proposed.
+
+| Route (under `/api/archiving/central`) | Use |
+| --- | --- |
+| `POST /assets/{id}/describe` `{ culture? }` | Starts the job: `{ jobId, servedBy, note }`. Nothing is changed |
+| `GET /assets/{id}/describe/{jobId}` | `running`, `failed`, or `done` with the **suggestion**: titles and descriptions for languages that have none, and keyword names, each with the archive's key when its mapping exists (Ai's caption is the archive's title) |
+| `POST /assets/{id}/describe/accept` `{ texts?, keywords? }` | Applies only what the curator picked: gaps are filled and a text the file has is never overwritten (a replayed accept changes nothing); a description needs a title in its language; a keyword name is mapped to an archive key as in a deposit (a new name makes a key flagged for the archivists to confirm). Logged as `curated` ("accepted an AI suggestion") |
+| `POST /search/reindex?after=` | One step of an index rebuild (above) |
+
+The **Curate** page (`/archiving/curate`) searches the catalogue and shows the suggestion beside the file, with a checkbox per proposal.
+
+Settings: `Archiving:OpenSearchUrl` (empty: SQL only; a user and password in it become basic authentication),
+`Archiving:SearchIndexPrefix`, `Archiving:SearchReindexBatch` (200). The index tests run against a throwaway OpenSearch:
+
+```powershell
+docker run -d --name archiving-os -p 127.0.0.1:19200:9200 -e discovery.type=single-node -e DISABLE_SECURITY_PLUGIN=true -e DISABLE_INSTALL_DEMO_CONFIG=true opensearchproject/opensearch:3.9.0
+$env:ARCHIVING_TEST_OPENSEARCH = "http://localhost:19200"; dotnet test
+```
+
+(without the variable those tests skip; CI starts a cluster for them). The analysis follows Module.Search's, repeated in
+`AssetIndexDefinition` because Search.Indexing is not a package.
+
 ## Not yet
 
 Central: access requests and the Explorer place (see above), a background import sweeper, and a Keywords-module lookup by

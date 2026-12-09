@@ -20,6 +20,20 @@ jobs:
     env:
       # NuGet.Config reads the feed's token from here.
       GITHUB_PACKAGES_TOKEN: ${{ secrets.PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
+      # The archive's search index tests (trimming above all) run against this throwaway cluster; they skip without it.
+      ARCHIVING_TEST_OPENSEARCH: http://localhost:9200
+    services:
+      opensearch:
+        image: opensearchproject/opensearch:3.9.0
+        ports: ['9200:9200']
+        env:
+          discovery.type: single-node
+          DISABLE_SECURITY_PLUGIN: 'true'
+          DISABLE_INSTALL_DEMO_CONFIG: 'true'
+          OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
+        options: >-
+          --health-cmd "curl -sf http://localhost:9200/_cluster/health"
+          --health-interval 10s --health-timeout 5s --health-retries 15
     steps:
       - uses: actions/checkout@v4
 

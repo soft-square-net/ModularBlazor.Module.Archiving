@@ -861,6 +861,167 @@
         }
       }
     },
+    "/api/archiving/central/search/reindex": {
+      "post": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "Rebuild the search index one batch at a time: call without a cursor (it drops and makes the index again), then again with the answer's next cursor until it is null. The catalogue is searched in SQL meanwhile. 503 when no index is configured.",
+        "operationId": "Archiving_ReindexAssets",
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReindexResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/assets/{id}/describe": {
+      "post": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "Start the Ai module's describe job for a stored file, as the curator (needs ai.use). Nothing is changed: read the job's suggestion, then accept what you pick.",
+        "operationId": "Archiving_StartDescribe",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/DescribeRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DescribeStarted"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/assets/{id}/describe/{jobId}": {
+      "get": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "The job's status (running, done, failed) and, when done, the suggested titles and descriptions for empty fields and keyword names with the archive's key when it has one. A suggestion only.",
+        "operationId": "Archiving_GetDescribe",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DescribeSuggestion"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/central/assets/{id}/describe/accept": {
+      "post": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "Apply the picked texts and keywords. Only gaps are filled (a text the file has is never overwritten); new keyword names make archive keys flagged for curation.",
+        "operationId": "Archiving_AcceptSuggestion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/archiving/connector/status": {
       "get": {
         "tags": [
@@ -1452,6 +1613,58 @@
   },
   "components": {
     "schemas": {
+      "AcceptedText": {
+        "required": [
+          "language",
+          "title",
+          "description"
+        ],
+        "type": "object",
+        "properties": {
+          "language": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "AcceptRequest": {
+        "required": [
+          "texts",
+          "keywords"
+        ],
+        "type": "object",
+        "properties": {
+          "texts": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/AcceptedText"
+            }
+          },
+          "keywords": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/NamedConcept"
+            }
+          }
+        }
+      },
       "ActivityDto": {
         "required": [
           "id",
@@ -2674,6 +2887,84 @@
           }
         }
       },
+      "DescribeRequest": {
+        "required": [
+          "culture"
+        ],
+        "type": "object",
+        "properties": {
+          "culture": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DescribeStarted": {
+        "required": [
+          "jobId",
+          "servedBy",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string"
+          },
+          "servedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DescribeSuggestion": {
+        "required": [
+          "status",
+          "message",
+          "servedBy",
+          "texts",
+          "keywords"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "servedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "texts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SuggestedText"
+            }
+          },
+          "keywords": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SuggestedKeyword"
+            }
+          }
+        }
+      },
       "DownloadGrant": {
         "required": [
           "url",
@@ -3005,6 +3296,26 @@
       },
       "RecordState": {
         "type": "integer"
+      },
+      "ReindexResult": {
+        "required": [
+          "indexed",
+          "next"
+        ],
+        "type": "object",
+        "properties": {
+          "indexed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "next": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
       },
       "RenameRequest": {
         "required": [
@@ -3352,6 +3663,58 @@
             "$ref": "#/components/schemas/BodyStatus"
           },
           "bodyHash": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SuggestedKeyword": {
+        "required": [
+          "name",
+          "language",
+          "archiveKey",
+          "known"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "archiveKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "known": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SuggestedText": {
+        "required": [
+          "language",
+          "field",
+          "value",
+          "basis"
+        ],
+        "type": "object",
+        "properties": {
+          "language": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "basis": {
             "type": [
               "null",
               "string"
