@@ -46,7 +46,7 @@ public sealed class CentralPlace(ISender sender)
         if (!status.IsSuccess || status.Value is not { IsConnector: true, Configured: true, CanBrowse: true }) return Result<PlaceInfoDto?>.Success(null);
         return new PlaceInfoDto(PlaceId, PlaceTexts.Get(language, "Central archive"), "archive", true,
         [
-            new(RequestAccess, PlaceTexts.Get(language, "Request access…"), "key", true),
+            new(RequestAccess, PlaceTexts.Get(language, "Request access…"), "lock", true),
             new(UseInPost, PlaceTexts.Get(language, "Use in a post…"), "copy", true),
         ]);
     }
