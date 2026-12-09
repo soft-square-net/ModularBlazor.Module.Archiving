@@ -178,6 +178,14 @@ are read-only in the explorer (no rename, move, delete, share); **Deposit to cen
 
 **Known limits** (follow-ups, see the hand-over note):
 
+- *"Use in a post" reads the archive's storage link.* The publication's Storage fetches the file from the link the centre issues
+  (a presigned bucket link), and only from an endpoint it knows: the tenant's own bucket connection, a host connection, or
+  `Storage:Exchange:AllowedHosts` (otherwise `400: The link's host … is not one of the configured storage endpoints`). A
+  publication without a bucket of its own sets that host key to the archive's bucket endpoint.
+- *Details rows come from the list's summary* (owner, licence, visibility, originals open, deposit date); the explorer shows no
+  thumbnail, title, keywords or terms for a central file yet.
+- *Deposit to central archive…* is a file handler of verb `describe` for the type families (the platform rejects `*/*`); it shows on any file Storage offers a Describe handler for.
+- *Open / Download act on the first selected file*; Request access and Use in a post take one file (`single`).
 - *Background deposits need a tenant-bound service token.* A client-credentials token has no tenant claim, and the host admits
   a cross-tenant call only from a token whose tenant is known. Rule deposits therefore queue and wait for "Send now".
 - Quotas are counted by the archive (A5), not yet bridged to Storage's quota tree.

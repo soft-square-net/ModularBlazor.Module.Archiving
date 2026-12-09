@@ -23,6 +23,9 @@ using soft.square.net.ModularBlazor.Abstractions;
 [assembly: MenuLink("curate", "Curate", "archiving/curate", Parent = "archiving", Icon = "auto_fix_high", Order = 35)]
 
 // "Deposit to central archive…" as a file handler of the platform's "open with" registry (IFileHandlers): offered by
-// Storage's explorer on any selection of files (Connector mode: the dialog says so where the archive is not one).
+// Storage's explorer on any selection of files (Connector mode: the dialog says so where the archive is not one). The platform
+// knows three verbs (view, edit, describe); "describe" is the one that neither takes the explorer's Open (view) nor Edit, and it is
+// offered while a file is still being scanned. The platform's inspector rejects "*/*" (the handler would be dropped), so the
+// type families are listed. Lowest priority: any other Describe handler comes before it.
 [assembly: soft.square.net.ModularBlazor.Abstractions.Files.FileHandler("deposit", "Deposit to central archive…", "Module.Archiving/deposit",
-    Verb = "deposit", MimeTypes = new[] { "*/*" }, Multiple = true, Permissions = new[] { "archiving.deposit" }, Icon = "archive")]
+    Verb = "describe", MimeTypes = new[] { "image/*", "video/*", "audio/*", "text/*", "application/*" }, Multiple = true, Permissions = new[] { "archiving.deposit" }, Icon = "archive", Priority = -1000)]
