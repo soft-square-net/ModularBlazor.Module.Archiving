@@ -158,18 +158,36 @@ folder rules. A deposit never fails the event that raised it.
 
 The client module adds a **Deposits** page (rules, what was sent and what waits, copies with flagged ones) and a
 **Deposit to central archive…** dialog (`Module.Archiving/deposit`, parameters `{ ids }`, `{ file }` or `{ files }`), registered
-as a file handler of the "open with" registry, so Storage's explorer offers it on any selection. `Place/CentralArchivePlace`
-is the data bridge for the explorer's **Central archive** place (rows, details, context menu, commands); see below for why it
-is not hosted yet.
+as a file handler of the "open with" registry, so Storage's explorer offers it on any selection.
+
+**The Central archive place of the Files explorer** (needs Storage with "Places from other modules", see its README). The client
+module's `Module.Archiving/request-access` dialog provides `storage:place`, which is how Storage's explorer finds this module, and
+the module's API answers the place's four endpoints under `/api/archiving/explorer/` (not in the OpenAPI document):
+
+| Endpoint | Does |
+|---|---|
+| `GET place` | the place ("Central archive" / "الأرشيف المركزي", in the language of `Accept-Language`, Arabic by default) with the menu entries **Request access…** and **Use in a post…**; `404` where the tenant has none: not a Connector (the archive's own tenant), no archive configured, or no `archiving.browse` |
+| `GET list?folderId=&search=` | the root: the collections this publication may see; a collection (`c:{guid}`): its files, withdrawn ones left out; a search at the root: the catalogue's matches. Details rows per file: title, owner (publication), licence, visibility, originals open, deposit date |
+| `GET children?folderId=` | the collections for the tree |
+| `POST command` | `open` / `download`: a presigned link opened in a new window; `request-access`: asks for the reason (`Module.Archiving/request-access`), then files the request; `use-in-post`: asks for a folder (Storage's folder picker), then copies the file there; Arabic or English toast |
+
+Everything is asked of the connector's own use cases, so **visibility trimming is the centre's**: a user sees only the collections and
+files the agreement and each file's visibility allow, the user's own `archiving.browse`, `.download` and `.request` still count, and a file
+whose original is not open to this publication shows a lock and only **Request access…**. The server checks again when a command runs. The rows
+are read-only in the explorer (no rename, move, delete, share); **Deposit to central archive…** stays on the tenant's own files.
 
 **Known limits** (follow-ups, see the hand-over note):
 
-- *The explorer cannot host a second place yet.* Storage's Files page owns `places`, `list`, `children` and the command switch;
-  a place-provider extension point there (a Platform abstraction, or a dialog contract) is needed. Until then the place is
-  reachable through the Deposits page and the API only.
+- *"Use in a post" reads the archive's storage link.* The publication's Storage fetches the file from the link the centre issues
+  (a presigned bucket link), and only from an endpoint it knows: the tenant's own bucket connection, a host connection, or
+  `Storage:Exchange:AllowedHosts` (otherwise `400: The link's host … is not one of the configured storage endpoints`). A
+  publication without a bucket of its own sets that host key to the archive's bucket endpoint.
+- *Details rows come from the list's summary* (owner, licence, visibility, originals open, deposit date); the explorer shows no
+  thumbnail, title, keywords or terms for a central file yet.
+- *Deposit to central archive…* is a file handler of verb `describe` for the type families (the platform rejects `*/*`); it shows on any file Storage offers a Describe handler for.
+- *Open / Download act on the first selected file*; Request access and Use in a post take one file (`single`).
 - *Background deposits need a tenant-bound service token.* A client-credentials token has no tenant claim, and the host admits
   a cross-tenant call only from a token whose tenant is known. Rule deposits therefore queue and wait for "Send now".
-- Storage's `GET /items/{id}/link` does not honour `storage.lifecycle` the way export tickets do.
 - Quotas are counted by the archive (A5), not yet bridged to Storage's quota tree.
 - Texts, credits and rights travel with a deposit, but not back with a "use in a post" copy (Media has no write API for it).
 - No background sweeper (sends and copy checks are triggered by use), and per-deposit overrides are not stored for retries.
@@ -284,7 +302,7 @@ SHA-256, so the same manifest again changes nothing; `dryRun=true` checks and co
 
 ## Not yet
 
-Central: the Explorer place (see above), owner work items for requests, a request dialog (the place takes the reason as a parameter), a background import sweeper, and a Keywords-module lookup by
+Central: owner work items for requests, thumbnails and the keywords/description rows in the place (they need one request per file), a background import sweeper, and a Keywords-module lookup by
 `sameAs` (mapping is archive-local). Organization.Contracts with A4's `LinksAsync` is not published yet, so agreements are read
 over HTTP with a local DTO.
 

@@ -267,5 +267,9 @@
   "Paused": "متوقف مؤقتا",
   "Completed": "اكتمل",
   "None": "لا شيء",
-  "Move of the existing archive": "نقل الأرشيف الحالي"
+  "Move of the existing archive": "نقل الأرشيف الحالي",
+  "Request access": "طلب الوصول",
+  "Why is the original needed?": "لماذا تحتاج إلى الأصل؟",
+  "Days of access (optional)": "عدد أيام الوصول (اختياري)",
+  "and {0} more": "و{0} آخر"
 }
