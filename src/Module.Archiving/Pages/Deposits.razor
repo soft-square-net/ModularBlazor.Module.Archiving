@@ -61,6 +61,43 @@
       </table>
     </section>
 
+    <section class="mud-paper mud-elevation-1 mn-card" id="backfill">
+      <h2 class="mud-typography mud-typography-h6">@L["Move the existing archive"]</h2>
+      <p class="mud-typography mud-typography-body2 mn-muted">@L["Sends the files of every live post (and, if you tick it, the folder rules' files) to the central archive. It can be paused and resumed, and sends nothing twice."]</p>
+      @if (_backfill is { State: "None" or "Completed" or "Cancelled" })
+      {
+        @if (_backfill.State != "None")
+        {
+          <p class="mud-typography mud-typography-body2" data-testid="backfill-last">@L["Last backfill: {0}", L[_backfill.State].Value] — @L["{0} posts, {1} files, {2} sent, {3} waiting, {4} refused, {5} skipped.", _backfill.Posts, _backfill.Files, _backfill.Sent, _backfill.Waiting, _backfill.Refused, _backfill.Skipped]</p>
+        }
+        @if (_status.CanManage)
+        {
+          <label class="mn-check"><input type="checkbox" @bind="_includeFolders" /> @L["Include the folder rules"]</label>
+          <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="StartBackfillAsync" disabled="@Busy" data-testid="backfill-start">@L["Start the move"]</button>
+        }
+      }
+      else if (_backfill is not null)
+      {
+        <p class="mud-typography mud-typography-body2" data-testid="backfill-state">
+          @L[_backfill.State] — @L["{0} posts, {1} files, {2} sent, {3} waiting, {4} refused, {5} skipped.", _backfill.Posts, _backfill.Files, _backfill.Sent, _backfill.Waiting, _backfill.Refused, _backfill.Skipped]
+        </p>
+        @if (_backfill.LastError is not null) { <p class="mud-typography mud-typography-body2 mn-error">@_backfill.LastError</p> }
+        @if (_status.CanManage)
+        {
+          @if (_backfill.State == "Running")
+          {
+            <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="RunBackfillAsync" disabled="@Busy" data-testid="backfill-run">@L["Run"]</button>
+            <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="PauseBackfillAsync" disabled="@Busy">@L["Pause"]</button>
+          }
+          else
+          {
+            <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="ResumeBackfillAsync" disabled="@Busy">@L["Resume"]</button>
+          }
+          <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-medium" @onclick="CancelBackfillAsync" disabled="@Busy">@L["Cancel"]</button>
+        }
+      }
+    </section>
+
     <section class="mud-paper mud-elevation-1 mn-card">
       <h2 class="mud-typography mud-typography-h6">@L["Sent"]</h2>
       <table class="mn-table">
@@ -115,6 +152,8 @@
   private IReadOnlyList<RuleDto> _rules = [];
   private IReadOnlyList<SentDepositDto> _deposits = [];
   private IReadOnlyList<CopyDto> _copies = [];
+  private BackfillDto? _backfill;
+  private bool _includeFolders;
 
   protected override async Task OnAfterRenderAsync(bool firstRender)
   {
@@ -126,6 +165,7 @@
     "on-publish" => "On publish: pinned files",
     "folder" => "Files of a folder",
     "manual" => "Manual",
+    "backfill" => "Move of the existing archive",
     _ => kind,
   };
 
@@ -148,6 +188,7 @@
       _rules = await Api.ListDepositRulesAsync();
       _deposits = (await Api.ListDepositsAsync(pageSize: 50)).Deposits;
       _copies = await Api.ListCopiesAsync();
+      _backfill = await Api.GetBackfillAsync();
     });
   }
 
@@ -173,6 +214,29 @@
     await LoadSilentlyAsync();
     await MudTail.ToastAsync(L["Deposit: {0} sent, {1} waiting, {2} refused.", r.Sent, r.Waiting, r.Refused], r.Refused > 0 ? "warning" : "success");
   });
+
+  private Task StartBackfillAsync() => RunAsync(async () => _backfill = await Api.StartBackfillAsync(new StartBackfillRequest { IncludeFolders = _includeFolders }));
+
+  /// <summary>Runs steps until the job ends or stops moving (a page of work a time, so the screen shows progress).</summary>
+  private Task RunBackfillAsync() => RunAsync(async () =>
+  {
+    for (var i = 0; i < 200; i++)
+    {
+      var before = _backfill!.CursorPostId;
+      _backfill = await Api.RunBackfillAsync(steps: 1);
+      StateHasChanged();
+      if (_backfill.State != "Running" || (_backfill.CursorPostId == before && _backfill.LastError is not null)) break;
+    }
+    await LoadSilentlyAsync();
+  });
+
+  private Task ControlBackfillAsync(string action) => RunAsync(async () => _backfill = await Api.ControlBackfillAsync(action));
+
+  private Task PauseBackfillAsync() => ControlBackfillAsync("pause");
+
+  private Task ResumeBackfillAsync() => ControlBackfillAsync("resume");
+
+  private Task CancelBackfillAsync() => ControlBackfillAsync("cancel");
 
   private Task DismissAsync(Guid id) => RunAsync(async () =>
   {

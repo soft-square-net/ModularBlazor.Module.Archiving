@@ -253,5 +253,19 @@
   "Storage": "التخزين",
   "Restore cost": "تكلفة الاستعادة",
   "Total": "الإجمالي",
-  "There is no usage recorded for this month yet.": "لا يوجد استخدام مسجّل لهذا الشهر بعد."
+  "There is no usage recorded for this month yet.": "لا يوجد استخدام مسجّل لهذا الشهر بعد.",
+  "Move the existing archive": "نقل الأرشيف الحالي",
+  "Sends the files of every live post (and, if you tick it, the folder rules' files) to the central archive. It can be paused and resumed, and sends nothing twice.": "يرسل ملفات كل مقال منشور (وملفات قواعد المجلدات إن اخترتها) إلى الأرشيف المركزي. يمكن إيقافه مؤقتا واستئنافه، ولا يرسل شيئا مرتين.",
+  "Last backfill: {0}": "آخر نقل: {0}",
+  "{0} posts, {1} files, {2} sent, {3} waiting, {4} refused, {5} skipped.": "{0} مقالات، {1} ملفات، {2} أُرسلت، {3} تنتظر، {4} رُفضت، {5} تُخطّيت.",
+  "Include the folder rules": "تضمين قواعد المجلدات",
+  "Start the move": "بدء النقل",
+  "Run": "تشغيل",
+  "Pause": "إيقاف مؤقت",
+  "Resume": "استئناف",
+  "Running": "يعمل",
+  "Paused": "متوقف مؤقتا",
+  "Completed": "اكتمل",
+  "None": "لا شيء",
+  "Move of the existing archive": "نقل الأرشيف الحالي"
 }

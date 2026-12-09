@@ -608,6 +608,47 @@
         }
       }
     },
+    "/api/archiving/central/imports/legacy-manifest": {
+      "post": {
+        "tags": [
+          "Central"
+        ],
+        "summary": "Import a manifest of legacy files (a NAS, an old DAM) whose bytes are in this archive's Storage already: one Stored asset per item in a legacy collection. Repeats change nothing; dryRun=true checks only.",
+        "operationId": "Archiving_ImportLegacyManifest",
+        "parameters": [
+          {
+            "name": "dryRun",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LegacyManifest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegacyImportResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/archiving/central/activity": {
       "get": {
         "tags": [
@@ -2231,6 +2272,119 @@
         }
       }
     },
+    "/api/archiving/connector/backfill": {
+      "get": {
+        "tags": [
+          "Connector"
+        ],
+        "summary": "The move of the publication's existing archive to the central archive: its state, cursor and counts.",
+        "operationId": "Archiving_GetBackfill",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackfillDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Connector"
+        ],
+        "summary": "Start a backfill: every live post's pinned files (and, when asked, the folder rules' files) are deposited, resumable and without repeats. One at a time.",
+        "operationId": "Archiving_StartBackfill",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartBackfillRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackfillDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/connector/backfill/run": {
+      "post": {
+        "tags": [
+          "Connector"
+        ],
+        "summary": "Do up to `steps` steps (default 1, at most 20) of the running backfill with the caller's own sign-in; call again until the state is Completed.",
+        "operationId": "Archiving_RunBackfill",
+        "parameters": [
+          {
+            "name": "steps",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackfillDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/archiving/connector/backfill/{action}": {
+      "post": {
+        "tags": [
+          "Connector"
+        ],
+        "summary": "Pause, resume or cancel the active backfill (action: pause, resume or cancel).",
+        "operationId": "Archiving_ControlBackfill",
+        "parameters": [
+          {
+            "name": "action",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackfillDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/archiving/connector/deposits/status": {
       "post": {
         "tags": [
@@ -3692,6 +3846,99 @@
           }
         }
       },
+      "BackfillDto": {
+        "required": [
+          "id",
+          "state",
+          "cursorPostId",
+          "includeFolders",
+          "foldersDone",
+          "posts",
+          "files",
+          "queued",
+          "sent",
+          "waiting",
+          "refused",
+          "skipped",
+          "lastError",
+          "startedBy",
+          "startedAt",
+          "updatedAt",
+          "finishedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "type": "string"
+          },
+          "cursorPostId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "includeFolders": {
+            "type": "boolean"
+          },
+          "foldersDone": {
+            "type": "boolean"
+          },
+          "posts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "files": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "queued": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "waiting": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "refused": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skipped": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lastError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "startedBy": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "BodyStatus": {
         "type": "integer"
       },
@@ -4739,6 +4986,226 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "LegacyImportResult": {
+        "required": [
+          "collectionId",
+          "dryRun",
+          "imported",
+          "repeated",
+          "refused",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "collectionId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "dryRun": {
+            "type": "boolean"
+          },
+          "imported": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "repeated": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "refused": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyItemOutcome"
+            }
+          }
+        }
+      },
+      "LegacyItem": {
+        "required": [
+          "storageItemId",
+          "fileName",
+          "contentType",
+          "size",
+          "sha256"
+        ],
+        "type": "object",
+        "properties": {
+          "storageItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "contentType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "licence": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "credit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "texts": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DepositText"
+            }
+          },
+          "keywords": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/NamedConcept"
+            }
+          },
+          "terms": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/NamedConcept"
+            }
+          },
+          "links": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "sourcePath": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "visibility": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "originalsOpen": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
+      "LegacyItemOutcome": {
+        "required": [
+          "storageItemId",
+          "fileName",
+          "state",
+          "reason",
+          "assetId"
+        ],
+        "type": "object",
+        "properties": {
+          "storageItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "assetId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "LegacyManifest": {
+        "required": [
+          "collection",
+          "name",
+          "visibility",
+          "quotaBytes",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "collection": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "visibility": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "quotaBytes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyItem"
+            }
           }
         }
       },
@@ -5914,6 +6381,15 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "StartBackfillRequest": {
+        "type": "object",
+        "properties": {
+          "includeFolders": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

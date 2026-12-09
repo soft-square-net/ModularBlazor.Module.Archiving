@@ -57,7 +57,7 @@ public sealed class SentDeposit : AggregateRoot<Guid>, ITenantOwned
             SourceFileId = Clip(fileId, KeyLength)!,
             SourceVersion = version,
             FileName = Clip(fileName, NameLength) ?? fileId,
-            Rule = DepositRules.IsRule(rule) ? rule : DepositRules.Manual,
+            Rule = DepositRules.IsRule(rule) || rule == DepositRules.Backfill ? rule : DepositRules.Manual,
             PostId = postId,
             State = SentState.Pending,
             RequestedBy = Clip(requestedBy, PersonLength) ?? "system",

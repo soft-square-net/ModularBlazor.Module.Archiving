@@ -15,8 +15,8 @@ public sealed class GetConnectorStatusHandler(IConnectorStore store, ConnectorGu
 {
     public async ValueTask<Result<ConnectorStatus>> Handle(GetConnectorStatusQuery query, CancellationToken ct)
     {
-        var mode = guard.Options.Mode;
-        if (!guard.Options.IsConnector) return new ConnectorStatus(mode, false, false, null, false, 0, 0, 0, 0, 0, false, false, false, false);
+        var mode = guard.Mode;
+        if (!guard.IsConnector) return new ConnectorStatus(mode, false, false, null, false, 0, 0, 0, 0, 0, false, false, false, false);
         var counts = await store.SentCountsAsync(ct);
         var flagged = (await store.CopiesAsync(flaggedOnly: true, 200, ct)).Count;
         return new ConnectorStatus(mode, true, central.Configured, guard.CentralTenant, guard.ServiceClientConfigured, counts.GetValueOrDefault(SentState.Pending),

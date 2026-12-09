@@ -11,6 +11,9 @@ public static class DepositRules
 
     public const string Manual = "manual";
 
+    /// <summary>Not a rule either: the files the backfill job found in the publication's existing archive (phase A11).</summary>
+    public const string Backfill = "backfill";
+
     public static bool IsRule(string? kind) => kind is OnPublish or Folder;
 }
 

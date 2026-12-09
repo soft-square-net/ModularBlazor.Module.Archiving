@@ -47,6 +47,14 @@ internal sealed class ConnectorStore(ArchivingDbContext db) : IConnectorStore
         return (entries, total);
     }
 
+    public Task<BackfillJob?> BackfillAsync(Guid id, CancellationToken ct) => db.BackfillJobs.FirstOrDefaultAsync(j => j.Id == id, ct);
+
+    public Task<BackfillJob?> ActiveBackfillAsync(CancellationToken ct) =>
+        db.BackfillJobs.Where(j => j.State == BackfillState.Running || j.State == BackfillState.Paused).OrderByDescending(j => j.StartedAt).FirstOrDefaultAsync(ct);
+
+    public async Task<IReadOnlyList<BackfillJob>> BackfillsAsync(int take, CancellationToken ct) =>
+        await db.BackfillJobs.AsNoTracking().OrderByDescending(j => j.StartedAt).ThenByDescending(j => j.Id).Take(take).ToListAsync(ct);
+
     public void Add<T>(T entity) where T : class => db.Add(entity);
 
     public void Remove<T>(T entity) where T : class => db.Remove(entity);

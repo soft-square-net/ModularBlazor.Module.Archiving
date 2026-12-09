@@ -38,6 +38,19 @@ public sealed class SentDepositConfiguration : IEntityTypeConfiguration<SentDepo
     }
 }
 
+public sealed class BackfillJobConfiguration : IEntityTypeConfiguration<BackfillJob>
+{
+    public void Configure(EntityTypeBuilder<BackfillJob> job)
+    {
+        job.ToTable("backfill_jobs");
+        job.Property(j => j.Id).ValueGeneratedNever();
+        job.Property(j => j.State).HasConversion<string>().HasMaxLength(DataSchemaConstants.EnumLength);
+        job.Property(j => j.LastError).HasMaxLength(BackfillJob.ReasonLength);
+        job.Property(j => j.StartedBy).HasMaxLength(BackfillJob.PersonLength);
+        job.HasIndex(j => new { j.TenantId, j.State });
+    }
+}
+
 public sealed class CentralCopyConfiguration : IEntityTypeConfiguration<CentralCopy>
 {
     public void Configure(EntityTypeBuilder<CentralCopy> copy)

@@ -120,11 +120,11 @@ public sealed class GetStatusHandler(ICentralStore store, CentralGuard guard, Ar
 {
     public async ValueTask<Result<CentralStatus>> Handle(GetStatusQuery query, CancellationToken ct)
     {
-        if (!guard.IsCentral) return new CentralStatus(guard.Options.Mode, false, caller.ArchiveTenant, 0, 0, 0, false);
+        if (!guard.IsCentral) return new CentralStatus(ArchivingModes.Connector, false, caller.ArchiveTenant, 0, 0, 0, false);
         var collections = await store.CollectionsAsync(ct);
         var counts = await store.AssetCountsAsync(ct);
         var readable = await agreements.AllAsync(ct) is not null;
-        return new CentralStatus(guard.Options.Mode, true, caller.ArchiveTenant, collections.Count, counts.Values.Sum(),
+        return new CentralStatus(ArchivingModes.Central, true, caller.ArchiveTenant, collections.Count, counts.Values.Sum(),
             counts.Where(c => c.Key.State == AssetState.Importing).Sum(c => c.Value), readable);
     }
 }

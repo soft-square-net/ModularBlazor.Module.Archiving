@@ -19,8 +19,14 @@ public static class ConnectorMessages
 }
 
 /// <summary>The mode switch, the settings and the clock, for every connector use case.</summary>
-public sealed class ConnectorGuard(IOptions<ArchivingOptions> options, ICentralClient central, TimeProvider clock)
+public sealed class ConnectorGuard(IOptions<ArchivingOptions> options, ICentralClient central, TimeProvider clock, ITenantContext? tenant = null)
 {
+    /// <summary>This tenant is a publication (not the archive tenant itself, see <see cref="ArchivingOptions.IsCentralFor"/>).</summary>
+    public bool IsConnector => !Options.IsCentralFor(tenant?.TenantId);
+
+    /// <summary>The mode this tenant runs in.</summary>
+    public string Mode => IsConnector ? ArchivingModes.Connector : ArchivingModes.Central;
+
     public ArchivingOptions Options => options.Value;
 
     public DateTimeOffset Now => clock.GetUtcNow();
@@ -32,7 +38,7 @@ public sealed class ConnectorGuard(IOptions<ArchivingOptions> options, ICentralC
                                            && !string.IsNullOrWhiteSpace(Options.ServiceClientSecret);
 
     /// <summary>NotFound in the central archive's own tenant (the connector routes do not exist there).</summary>
-    public Result? NotConnector() => Options.IsConnector ? null : Result.NotFound(ConnectorMessages.NotConnector);
+    public Result? NotConnector() => IsConnector ? null : Result.NotFound(ConnectorMessages.NotConnector);
 
     /// <summary>Unavailable until the central archive is set (a publication without one just has nothing to deposit to).</summary>
     public Result? NotConfigured() => central.Configured ? null : Result.Unavailable(ConnectorMessages.NotConfigured);

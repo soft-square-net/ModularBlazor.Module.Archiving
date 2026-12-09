@@ -228,3 +228,59 @@ public sealed class DismissCopy : IEndpoint
     private static async Task<Results<Ok<CopyDto>, ProblemHttpResult>> HandleAsync(Guid id, ISender sender, CancellationToken ct) =>
         (await sender.Send(new DismissCopyCommand(id), ct)).ToOkResult();
 }
+
+/// <summary>GET /connector/backfill: the running or paused backfill, else the latest one (state None when there never was one).</summary>
+public sealed class GetBackfill : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder connector) =>
+        connector.MapGet("/backfill", HandleAsync)
+            .RequirePermission(ArchivingPermissions.CollectionManage, ArchivingPermissions.Deposit)
+            .WithName("Archiving_GetBackfill")
+            .WithSummary("The move of the publication's existing archive to the central archive: its state, cursor and counts.");
+
+    private static async Task<Results<Ok<BackfillDto>, ProblemHttpResult>> HandleAsync(ISender sender, CancellationToken ct) =>
+        (await sender.Send(new GetBackfillQuery(), ct)).ToOkResult();
+}
+
+/// <summary>POST /connector/backfill: start moving the existing archive.</summary>
+public sealed class StartBackfill : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder connector) =>
+        connector.MapPost("/backfill", HandleAsync)
+            .RequirePermission(ArchivingPermissions.CollectionManage)
+            .WithName("Archiving_StartBackfill")
+            .WithSummary("Start a backfill: every live post's pinned files (and, when asked, the folder rules' files) are deposited, resumable and without repeats. One at a time.");
+
+    private static async Task<Results<Ok<BackfillDto>, ProblemHttpResult>> HandleAsync(StartBackfillRequest request, ISender sender, CancellationToken ct) =>
+        (await sender.Send(new StartBackfillCommand(request), ct)).ToOkResult();
+}
+
+/// <summary>POST /connector/backfill/run: do steps of the running backfill now.</summary>
+public sealed class RunBackfill : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder connector) =>
+        connector.MapPost("/backfill/run", HandleAsync)
+            .RequirePermission(ArchivingPermissions.CollectionManage)
+            .WithName("Archiving_RunBackfill")
+            .WithSummary("Do up to `steps` steps (default 1, at most 20) of the running backfill with the caller's own sign-in; call again until the state is Completed.");
+
+    private static async Task<Results<Ok<BackfillDto>, ProblemHttpResult>> HandleAsync(ISender sender, CancellationToken ct, int steps = 1) =>
+        (await sender.Send(new RunBackfillCommand(steps), ct)).ToOkResult();
+}
+
+/// <summary>POST /connector/backfill/{action}: pause, resume or cancel.</summary>
+public sealed class ControlBackfill : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder connector) =>
+        connector.MapPost("/backfill/{action}", HandleAsync)
+            .RequirePermission(ArchivingPermissions.CollectionManage)
+            .WithName("Archiving_ControlBackfill")
+            .WithSummary("Pause, resume or cancel the active backfill (action: pause, resume or cancel).");
+
+    private static async Task<Results<Ok<BackfillDto>, ProblemHttpResult>> HandleAsync(string action, ISender sender, CancellationToken ct)
+    {
+        if (!Enum.TryParse<BackfillControl>(action, ignoreCase: true, out var control))
+            return TypedResults.Problem("The action is pause, resume or cancel.", statusCode: StatusCodes.Status400BadRequest);
+        return (await sender.Send(new ControlBackfillCommand(control), ct)).ToOkResult();
+    }
+}

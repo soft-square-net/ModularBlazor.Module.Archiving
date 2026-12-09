@@ -78,7 +78,7 @@ public sealed class SyncHandler(ICentralStore store, CentralGuard guard, Archive
         int changed = 0, frozen = 0;
         var all = await agreements.AllAsync(ct);
         if (all is not null)
-            foreach (var collection in await store.CollectionsAsync(ct))
+            foreach (var collection in (await store.CollectionsAsync(ct)).Where(c => !c.SourceTenantId.StartsWith(LegacyCollections.Prefix, StringComparison.Ordinal)))
             {
                 var links = all.Where(a => string.Equals(a.FromTenant, collection.SourceTenantId, StringComparison.OrdinalIgnoreCase)).ToList();
                 var current = links.Where(a => a.Allows(Agreement.ArchiveDeposit) || a.Allows(Agreement.ArchiveRead))

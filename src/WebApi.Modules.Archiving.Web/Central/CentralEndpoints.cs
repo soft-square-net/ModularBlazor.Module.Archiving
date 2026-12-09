@@ -245,3 +245,16 @@ public sealed class CopyTicketCentral : IEndpoint
     private static async Task<Results<Ok<CopyTicket>, ProblemHttpResult>> HandleAsync(Guid id, ISender sender, CancellationToken ct) =>
         (await sender.Send(new CopyTicketCentralCommand(id), ct)).ToOkResult();
 }
+
+/// <summary>POST /central/imports/legacy-manifest: register legacy files already in the archive's Storage.</summary>
+public sealed class ImportLegacyManifest : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder central) =>
+        central.MapPost("/imports/legacy-manifest", HandleAsync)
+            .RequirePermission(ArchivingPermissions.CentralManage)
+            .WithName("Archiving_ImportLegacyManifest")
+            .WithSummary("Import a manifest of legacy files (a NAS, an old DAM) whose bytes are in this archive's Storage already: one Stored asset per item in a legacy collection. Repeats change nothing; dryRun=true checks only.");
+
+    private static async Task<Results<Ok<LegacyImportResult>, ProblemHttpResult>> HandleAsync(LegacyManifest manifest, ISender sender, CancellationToken ct, bool dryRun = false) =>
+        (await sender.Send(new ImportLegacyManifestCommand(manifest, dryRun), ct)).ToOkResult();
+}

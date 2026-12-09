@@ -8,6 +8,8 @@ public static class ConnectorKinds
     public const string Used = "used-in-post";
     public const string RuleChanged = "rule-changed";
     public const string CopyFlagged = "copy-flagged";
+    public const string BackfillStarted = "backfill-started";
+    public const string BackfillFinished = "backfill-finished";
 }
 
 /// <summary>One line of the publication's connector log: never changed or removed. Names the user and, when impersonated, the person really acting.</summary>

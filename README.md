@@ -244,6 +244,37 @@ Module.Elsa changes. To use it: list the provider (`Elsa:Providers:archive = arc
 `archiving.workflow.command`. Without it the same decision is made on the Requests page. Contract tests
 (`tests/WebApi.Modules.Archiving.WorkflowTests`) run the platform's kit over these routes.
 
+## Moving an existing archive (phase A11)
+
+**One host, one archive tenant and many publications.** A tenant is the central archive when `Archiving:Mode` is `Central` (a host that serves only the
+archive), **or when its id is the one `Archiving:CentralTenant` names**. So one host, with the same settings for every tenant, can run the archive tenant and the
+publications side by side: the publications deposit to `CentralTenant`, and that tenant answers the central routes.
+
+**Backfill (a publication).** A publication that had an archive before it had a central one moves it with a backfill job
+(`BackfillJob`, table `backfill_jobs`, one active job at a time). The job walks the **live posts in post-id order** and deposits the file versions each post
+pins, under the publication's own on-publish filters (post kinds, size, licences); with `includeFolders` it then walks the files of the enabled folder rules once.
+It is **resumable** (the cursor, the counters and the deposit queue are saved together at the end of every step, so a crash repeats at most one step) and
+**idempotent** (a file version is one row in the deposit queue, and the centre treats a repeat as the asset it has). A centre that is down leaves the files
+queued as waiting and is asked once per step; "Send now" or the next run sends them.
+
+| Route (under `/api/archiving/connector`) | Permission | What |
+|---|---|---|
+| `GET backfill` | `archiving.collection.manage` or `.deposit` | the active job, else the latest (state `None` when there never was one) |
+| `POST backfill` `{ includeFolders }` | `archiving.collection.manage` | starts one (409 while another is running or paused) |
+| `POST backfill/run?steps=1` | `archiving.collection.manage` | does steps now with the caller's own sign-in (the Deposits page's **Run**) |
+| `POST backfill/pause`, `.../resume`, `.../cancel` | `archiving.collection.manage` | control the job |
+
+With the module's service client configured the background sweep (`Archiving:RetentionSweepMinutes`) also runs up to 20 steps of a running job. Settings:
+`Archiving:BackfillPostsPerStep` (10) and `Archiving:BackfillFilesPerStep` (50). The page is the **Move the existing archive** card of `/archiving/deposits`.
+Deposits made by the job carry the rule `backfill`.
+
+**Legacy manifest import (the centre, optional).** `POST /api/archiving/central/imports/legacy-manifest?dryRun=false` (`archiving.central.manage`) registers files of
+an old archive (a NAS, a DAM) whose bytes an administrator copied into the archive tenant's own Storage. The body is `{ collection, name, visibility, quotaBytes,
+items: [{ storageItemId, fileName, contentType, size, sha256, licence, credit, language, texts, keywords, terms, links, sourcePath }] }` (at most 500 items a call).
+Each item becomes a `Stored` asset in the collection `legacy:{collection}`, which belongs to no publication (visibility `owner`, the default, shows it to the
+central staff only; `organization` opens its metadata to every linked publication), with keywords mapped like a deposit's. An item is keyed by its Storage item and
+SHA-256, so the same manifest again changes nothing; `dryRun=true` checks and counts without writing. The sync never freezes a legacy collection (it has no agreement).
+
 ## Not yet
 
 Central: the Explorer place (see above), owner work items for requests, a request dialog (the place takes the reason as a parameter), a background import sweeper, and a Keywords-module lookup by

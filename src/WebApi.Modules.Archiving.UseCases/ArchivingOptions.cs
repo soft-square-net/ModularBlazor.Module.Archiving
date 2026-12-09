@@ -31,6 +31,7 @@ public sealed class ArchivingOptions
     /// </summary>
     public string Mode { get; set; } = ArchivingModes.Connector;
 
+
     /// <summary>The identity service the archive's own service client signs in at (client credentials); empty: calls carry the caller's token.</summary>
     public string? ServiceAuthority { get; set; }
 
@@ -90,7 +91,21 @@ public sealed class ArchivingOptions
     /// <summary>The most days of access one request can be granted.</summary>
     public int MaxAccessDays { get; set; } = 365;
 
+    /// <summary>Connector mode: live posts one backfill step looks at (the move of the existing archive to the central archive).</summary>
+    public int BackfillPostsPerStep { get; set; } = 10;
+
+    /// <summary>Connector mode: file versions one backfill step sends at most (a step ends after the post that reaches it).</summary>
+    public int BackfillFilesPerStep { get; set; } = 50;
+
     public bool IsCentral => string.Equals(Mode, ArchivingModes.Central, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Is the tenant <paramref name="tenantId"/> the central archive? Yes when <see cref="Mode"/> is Central (a host that serves one archive
+    /// tenant), or when the tenant is the one <see cref="CentralTenant"/> names: one host can then run the archive tenant and the
+    /// publications side by side with the same settings (a tenant never deposits to itself).
+    /// </summary>
+    public bool IsCentralFor(string? tenantId) =>
+        IsCentral || (!string.IsNullOrWhiteSpace(CentralTenant) && string.Equals(CentralTenant.Trim(), tenantId, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>The module runs as a publication's connector (the default mode).</summary>
     public bool IsConnector => !IsCentral;
