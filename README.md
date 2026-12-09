@@ -195,6 +195,11 @@ are read-only in the explorer (no rename, move, delete, share); **Deposit to cen
   (exact ids, no `*`), and keep the host's `Tenancy:CrossTenant:Grants` entry from the publication to the centre for `archive.deposit`.
   Without that (an older identity service, or a tenant not in the list) the plain token is used and rule deposits queue and wait for
   "Send now", as before; a refusal is not asked again for two minutes.
+  The same service client must also be able to **read the publication's files**: a rule reads the file (and, to send it, makes its export
+  ticket) with the service client's token in the publication's tenant, and `storage.lifecycle` (which the module writes) does not cover that.
+  Give it a Storage right there (`storage.admin` today; a narrower right for this does not exist yet). Without it the rule cannot read the
+  file, queues nothing (so "Send now" finds nothing) and logs "the service client could not read file". Verified end to end in the
+  ArchivingCentral playground (Samples), whose `setup.ps1` grants it.
 - **Quotas live in Storage's quota tree** (needs Storage with `PUT/GET /api/storage/collections/{id}/quota`, Storage PR #30). A collection's limit
   (the agreement's `collectionQuotaBytes`) is pushed to a `Collection` node under the tenant, the collection folder is bound to it, and Storage counts
   and enforces what its folder holds. The archive still checks a deposit up front (the file is not in Storage yet), but its `UsedBytes` is aligned
