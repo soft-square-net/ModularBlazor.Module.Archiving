@@ -12,6 +12,9 @@ public static class ArchivingEvents
     public const string PostUpdated = "content.post-updated.v1";
     public const string PostUnpublished = "content.post-unpublished.v1";
 
+    /// <summary>Storage's event for a created file (its first version): a folder rule of the connector reacts to it as it does to a new version.</summary>
+    public const string FileCreated = "storage.file-created.v1";
+
     /// <summary>Storage's event for a new file version: a folder rule of the connector reacts to it.</summary>
     public const string FileVersioned = "storage.file-versioned.v1";
 
@@ -19,7 +22,7 @@ public static class ArchivingEvents
     public const string FileWithdrawn = "storage.file-withdrawn.v1";
     public const string FileReinstated = "storage.file-reinstated.v1";
 
-    public static IReadOnlyList<string> Subscriptions { get; } = [PostPublished, PostUpdated, PostUnpublished, FileVersioned, FileWithdrawn, FileReinstated];
+    public static IReadOnlyList<string> Subscriptions { get; } = [PostPublished, PostUpdated, PostUnpublished, FileCreated, FileVersioned, FileWithdrawn, FileReinstated];
 
     /// <summary>The events the post archive (<c>ContentPostHandler</c>) handles.</summary>
     public static IReadOnlyList<string> PostEvents { get; } = [PostPublished, PostUpdated, PostUnpublished];

@@ -157,8 +157,8 @@ are Data Protection blobs, bound to the tenant that redeems them). Routes under 
 Deposits are one row per (file, version): queued when a rule fires, sent with the *caller's* token (a user pressing "Send now",
 or the publisher), or with the module's **service client** when it is configured. The state is `Pending` (waits, with the
 reason and the number of attempts), `Sent`, `Stored` or `Refused` (the centre said no: no agreement, quota, licence, invalid).
-Events: `content.post-published.v1` and `content.post-updated.v1` evaluate the on-publish rule; `storage.file-versioned.v1` the
-folder rules. A deposit never fails the event that raised it.
+Events: `content.post-published.v1` and `content.post-updated.v1` evaluate the on-publish rule; `storage.file-created.v1` (a first upload) and
+`storage.file-versioned.v1` (a new version) the folder rules; `file-created` needs a Storage that publishes it (Storage #35). A deposit never fails the event that raised it.
 
 The client module adds a **Deposits** page (rules, what was sent and what waits, copies with flagged ones) and a
 **Deposit to central archive…** dialog (`Module.Archiving/deposit`, parameters `{ ids }`, `{ file }` or `{ files }`), registered
