@@ -46,8 +46,8 @@ public sealed class RuleDeposits(IConnectorStore store, IOwnStorage storage, IMe
         await SendAsync(queued, ct);
     }
 
-    /// <summary>A file got a new version: the folder rules that watch a folder above it.</summary>
-    public async Task OnFileVersionedAsync(StorageFileData data, CancellationToken ct)
+    /// <summary>A file was created (its first version) or got a new version: the folder rules that watch a folder above it. Both take the same path.</summary>
+    public async Task OnFileAddedAsync(StorageFileData data, CancellationToken ct)
     {
         if (!Active() || !string.Equals(data.Kind, "File", StringComparison.OrdinalIgnoreCase) || data.FileVersion is not { } version) return;
         var rules = (await store.RulesAsync(ct)).Where(r => r.Kind == DepositRules.Folder && r.Enabled && r.FolderId is not null).ToList();
@@ -98,7 +98,7 @@ public sealed class RuleDeposits(IConnectorStore store, IOwnStorage storage, IMe
 
 /// <summary>
 /// The connector's handler of the events it subscribes to: Content's post events keep the post archive (<see cref="ContentPostHandler"/>)
-/// and, in Connector mode, queue the deposits of the files a live post pins; Storage's new file versions feed the folder rules.
+/// and, in Connector mode, queue the deposits of the files a live post pins; Storage's new files and new file versions feed the folder rules.
 /// One handler for every subscription, so the order is fixed: the archive first, the deposits after it.
 /// </summary>
 public sealed class ArchivingEventHandler(ContentPostHandler posts, RuleDeposits rules, RetentionEventHandler takedowns, ConnectorGuard guard, ILogger<ArchivingEventHandler> log) : IIntegrationEventHandler
@@ -114,8 +114,8 @@ public sealed class ArchivingEventHandler(ContentPostHandler posts, RuleDeposits
             case ArchivingEvents.PostUnpublished:
                 await posts.HandleAsync(envelope, ct);
                 break;
-            case ArchivingEvents.FileVersioned:
-                await Quietly(() => rules.OnFileVersionedAsync(envelope.DataAs<StorageFileData>(), ct), envelope, ct);
+            case ArchivingEvents.FileCreated or ArchivingEvents.FileVersioned:
+                await Quietly(() => rules.OnFileAddedAsync(envelope.DataAs<StorageFileData>(), ct), envelope, ct);
                 break;
             case ArchivingEvents.FileWithdrawn:
                 await Quietly(() => takedowns.OnFileWithdrawnAsync(envelope.DataAs<StorageWithdrawalData>(), ct), envelope, ct);
