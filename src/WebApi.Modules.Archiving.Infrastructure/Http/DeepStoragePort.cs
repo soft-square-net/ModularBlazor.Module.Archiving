@@ -10,7 +10,7 @@ namespace soft.square.net.WebApi.Modules.Archiving.Infrastructure.Http;
 
 /// <summary>
 /// <see cref="IDeepStorage"/> over Storage's API (restores and the cost report), through the gateway, in the archive's own tenant with its service
-/// client (restores need to read the file; the cost report needs <c>storage.lifecycle</c> or <c>storage.admin</c>). Storage decides everything:
+/// client (restores of a file of a collection need <c>storage.archive-write</c> in the archive tenant; the cost report needs <c>storage.lifecycle</c>). Storage decides everything:
 /// whether a file needs a restore, how long the copy lasts, what the prices are; the archive only asks and passes the answers on.
 /// </summary>
 internal sealed class DeepStoragePort(ArchiveGateway gateway, ILogger<DeepStoragePort> log) : IDeepStorage

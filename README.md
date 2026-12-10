@@ -128,8 +128,10 @@ Settings: `Archiving:Mode`, `Archiving:ServiceAuthority`, `Archiving:ServiceClie
 until it changes) the archive still falls back to mapping seeds to tenants: set `Archiving:DeploymentId` (the host's `Platform:DeploymentId`)
 and list the module's service client in the central service's `Organization:ServiceClients`, and it reads
 `GET /api/organization/seeds?deployment=`; without the setting a seed id is taken as the tenant id (only right when a seed is named after
-its tenant). In the archive tenant the service client also needs rights on Storage's folders to make
-the collection folders (a share of the Files root; `storage.admin` is more than it needs for anything else), and someone must open Files (`GET /api/storage/roots`) once so the
+its tenant). In the archive tenant the service client also holds **`storage.archive-write`** (Storage with that right): it makes the
+collections, sets their quota, imports into them, asks for restores and purges files, inside collections only (Storage's README lists the routes). The manifest
+does not ask for it, because the manifest's grants go to every tenant and the publications must not get it: grant it in the archive tenant only (the ArchivingCentral
+sample's `setup.ps1` does). Never `storage.admin`. Someone must open Files (`GET /api/storage/roots`) once so the
 tenant's shared root exists.
 
 The client module adds **Agreements**, **Collections** and **Activity** pages (they say so when the archive is not Central).
