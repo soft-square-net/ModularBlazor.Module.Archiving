@@ -94,7 +94,8 @@ internal sealed class OrganizationAgreementSource(ArchiveGateway gateway, Agreem
 
 /// <summary>
 /// <see cref="IArchiveStorage"/> over Storage's API (A3: collections and import by ticket), through the gateway, in the archive's
-/// own tenant with its service client (it needs <c>storage.lifecycle</c>, and <c>storage.archive-read</c> to read a file of a publication). The archive never reads or writes Storage's tables.
+/// own tenant with its service client (<c>storage.lifecycle</c> and <c>storage.legal-holds</c> from the module, <c>storage.archive-read</c> for a file's link and ticket, and
+/// <c>storage.archive-write</c>, granted in the archive tenant only, for collections, imports, restores and purging: never <c>storage.admin</c>). The archive never reads or writes Storage's tables.
 /// </summary>
 internal sealed class StorageGatewayPort(ArchiveGateway gateway, ILogger<StorageGatewayPort> log) : IArchiveStorage
 {
@@ -110,7 +111,7 @@ internal sealed class StorageGatewayPort(ArchiveGateway gateway, ILogger<Storage
             using var response = await http.PostAsJsonAsync("api/storage/collections", new { name }, Json, ct);
             if (response.IsSuccessStatusCode)
                 return await IdOf(response, ct) is { } id ? id : Result<Guid>.Error(new ErrorList(["Storage answered without the collection's id."]));
-            if (response.StatusCode == HttpStatusCode.Conflict && await FindFolderAsync(http, name, ct) is { } existing) return existing;
+            if (response.StatusCode == HttpStatusCode.Conflict && await FindCollectionAsync(http, name, ct) is { } existing) return existing;
             return await RefusedAsync<Guid>(response, "make the collection's folder");
         }
         catch (Exception e) when (Quiet(e, ct))
@@ -244,6 +245,21 @@ internal sealed class StorageGatewayPort(ArchiveGateway gateway, ILogger<Storage
         }
     }
 
+    /// <summary>
+    /// An existing collection by name: <c>GET /collections/by-name</c> (<c>storage.archive-write</c>, one answer, no listing); on a Storage that does not have it yet,
+    /// the shared root's children (<c>GET /roots</c>, <c>GET /folders/{id}/items</c>), which needs more than the narrow right (a Storage admin).
+    /// </summary>
+    private static async Task<Guid?> FindCollectionAsync(HttpClient http, string name, CancellationToken ct)
+    {
+        using var byName = await http.GetAsync($"api/storage/collections/by-name?name={Uri.EscapeDataString(name)}", ct);
+        if (byName.IsSuccessStatusCode)
+        {
+            using var json = JsonDocument.Parse(await byName.Content.ReadAsStringAsync(ct));
+            if (Text(json.RootElement, "id") is { } id && Guid.TryParse(id, out var guid)) return guid;
+        }
+        return await FindFolderAsync(http, name, ct);
+    }
+
     /// <summary>An existing collection folder by name: the shared root's children (<c>GET /roots</c>, <c>GET /folders/{id}/items</c>).</summary>
     private static async Task<Guid?> FindFolderAsync(HttpClient http, string name, CancellationToken ct)
     {
@@ -294,7 +310,7 @@ internal sealed class StorageGatewayPort(ArchiveGateway gateway, ILogger<Storage
         return response.StatusCode switch
         {
             HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden =>
-                Result<T>.Unavailable(detail + " Give the archive's service client storage.lifecycle and storage.archive-read (Archiving:ServiceClientId)."),
+                Result<T>.Unavailable(detail + " Give the archive's service client storage.lifecycle, storage.archive-read and, in the archive tenant, storage.archive-write (Archiving:ServiceClientId)."),
             HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity => Result<T>.Invalid(new ValidationError(detail)),
             HttpStatusCode.Conflict => Result<T>.Conflict(detail),
             _ => Result<T>.Unavailable(detail)

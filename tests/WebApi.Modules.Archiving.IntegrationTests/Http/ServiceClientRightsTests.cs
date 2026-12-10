@@ -14,4 +14,12 @@ public sealed class ServiceClientRightsTests
         rights.ShouldContain("storage.lifecycle");
         rights.ShouldNotContain("storage.admin");
     }
+
+    [Fact]
+    public void TheArchiveTenantsWriteRightIsNotInTheManifestBecauseTheManifestGrantsEveryTenant()
+    {
+        // storage.archive-write (collections, imports, restores, purging) is granted in the archive tenant only, by the deployment (the sample's setup.ps1): the
+        // manifest's rights go to every tenant, publications included.
+        ArchivingModule.Declared.ServiceClient!.Permissions.ShouldNotContain("storage.archive-write");
+    }
 }
