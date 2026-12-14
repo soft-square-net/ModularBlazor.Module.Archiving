@@ -105,7 +105,8 @@ public sealed class CentralPlace(ISender sender)
     /// </summary>
     private static PlaceEntryDto Asset(AssetSummary a, bool mayDownload, string language)
     {
-        var open = a.OriginalsOpen && mayDownload;
+        // CanDownload is the centre's answer for this publication: it also covers its own files and a granted request.
+        var open = (a.CanDownload || a.OriginalsOpen) && mayDownload;
         var title = a.Titles.TryGetValue(language, out var t) && !string.IsNullOrWhiteSpace(t) ? t : a.Titles.Values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
         var rows = new List<PlaceRowDto>();
         if (title is not null) rows.Add(new(PlaceTexts.Get(language, "Title"), title));

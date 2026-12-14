@@ -101,6 +101,19 @@ public class CentralPlaceTests
     }
 
     [Fact]
+    public async Task AFileWhoseOriginalIsClosedButMayBeDownloadedByThisPublicationIsNotLocked()
+    {
+        // Its own file, or one with a granted request: the centre says so, whatever "originals open" says for others.
+        _sender.Send(Arg.Any<BrowseCatalogQuery>(), Arg.Any<CancellationToken>()).Returns(Result<AssetPage>.Success(
+            new AssetPage([Asset(Locked, "ours.jpg", originalsOpen: false) with { CanDownload = true }], 1, 1, 200)));
+
+        var item = (await _place.ListAsync(Id("c:", Daily), null, "en", Ct)).Value.Items.Single();
+
+        item.Commands.ShouldBe([CentralPlace.Open, CentralPlace.Download, CentralPlace.UseInPost]);
+        item.Icon.ShouldBeNull();
+    }
+
+    [Fact]
     public async Task WithoutTheRightToDownloadNothingOffersADownload()
     {
         Status(true, true, browse: true, download: false);

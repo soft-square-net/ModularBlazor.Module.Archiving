@@ -36,7 +36,7 @@ public sealed record SearchCatalogQuery(string? Text, Guid? CollectionId, string
     int Page = 1, int PageSize = 20) : IQuery<Result<AssetPage>>;
 
 public sealed class SearchCatalogHandler(ICentralStore store, CentralGuard guard, ArchiveCaller caller, AgreementResolver agreements, ActivityLog log,
-    IOptions<ArchivingOptions> options, Search.AssetSearcher searcher) : IQueryHandler<SearchCatalogQuery, Result<AssetPage>>
+    IOptions<ArchivingOptions> options, Search.AssetSearcher searcher, Requests.AccessGrants grants) : IQueryHandler<SearchCatalogQuery, Result<AssetPage>>
 {
     public async ValueTask<Result<AssetPage>> Handle(SearchCatalogQuery query, CancellationToken ct)
     {
@@ -61,7 +61,15 @@ public sealed class SearchCatalogHandler(ICentralStore store, CentralGuard guard
             log.Add(ActivityKinds.Browsed, query.CollectionId, null, string.IsNullOrWhiteSpace(query.Text) ? null : query.Text.Trim(), viewer.Value.AgreementId);
             await store.SaveAsync(ct);
         }
-        return new AssetPage([.. assets.Select(AssetSummary.From)], total, page, size);
+        var summaries = new List<AssetSummary>(assets.Count);
+        foreach (var asset in assets)
+        {
+            // A grant is looked up only for a file that is closed to the publication otherwise.
+            var may = viewer.Value.Tenant is { } asking && (AssetAccess.CanDownload(asset, asking, hasReadLink: true)
+                || AssetAccess.CanDownload(asset, asking, hasReadLink: true, await grants.HasAsync(asset, asking, ct)));
+            summaries.Add(AssetSummary.From(asset) with { CanDownload = may });
+        }
+        return new AssetPage(summaries, total, page, size);
     }
 
     private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
