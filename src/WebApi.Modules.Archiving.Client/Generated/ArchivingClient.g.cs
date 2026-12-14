@@ -8372,6 +8372,9 @@ namespace soft.square.net.WebApi.Modules.Archiving.Client
         [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
         public System.DateTimeOffset DepositedAt { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("canDownload")]
+        public bool? CanDownload { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]

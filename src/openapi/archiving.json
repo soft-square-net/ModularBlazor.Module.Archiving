@@ -3843,6 +3843,9 @@
           "depositedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "canDownload": {
+            "type": "boolean"
           }
         }
       },

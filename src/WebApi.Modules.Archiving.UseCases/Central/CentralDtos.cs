@@ -27,6 +27,12 @@ public sealed record AssetSummary(Guid Id, Guid CollectionId, string SourceTenan
     string ContentType, long Size, AssetState State, string Visibility, string? Licence, bool OriginalsOpen, IReadOnlyDictionary<string, string> Titles,
     string? Language, DateTimeOffset DepositedAt)
 {
+    /// <summary>
+    /// The asking publication may download the original now (<see cref="AssetAccess.CanDownload"/>): its own file, originals open
+    /// to it, or an access request that still runs. Set by the catalogue for a publication; false for the centre's staff.
+    /// </summary>
+    public bool CanDownload { get; init; }
+
     public static AssetSummary From(ArchiveAsset a) => new(a.Id, a.CollectionId, a.SourceTenantId, a.SourceFileId, a.SourceVersion, a.FileName, a.ContentType,
         a.Size, a.State, VisibilityNames.Of(a.Visibility), a.Licence, a.OriginalsOpen, a.Titles(), a.Language, a.DepositedAt);
 }

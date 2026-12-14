@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.Archiving.UseCases.Requests;
 using System.Text.Json;
 using Ardalis.Result;
 using Microsoft.AspNetCore.Http;
@@ -209,7 +210,8 @@ public sealed class AssetIndexTests : IDisposable
             var options = Options.Create(new ArchivingOptions { Mode = ArchivingModes.Central });
             var clock = TimeProvider.System;
             var handler = new SearchCatalogHandler(scope.Store, new CentralGuard(options, clock), arcCaller, new AgreementResolver(source, arcCaller),
-                new ActivityLog(scope.Store, arcCaller, clock), options, scope.Searcher);
+                new ActivityLog(scope.Store, arcCaller, clock), options, scope.Searcher,
+                new AccessGrants(Substitute.For<IRequestStore>(), clock));
             return await handler.Handle(new SearchCatalogQuery("report", null, null, null, null, null), Ct);
         }
 
@@ -217,6 +219,8 @@ public sealed class AssetIndexTests : IDisposable
         globex.IsSuccess.ShouldBeTrue();
         globex.Value.Assets.Select(a => a.Id).ShouldBe([ids["a-org"], ids["a-pub"], ids["g-org"], ids["g-pub"]], ignoreOrder: true);
         globex.Value.Total.ShouldBe(4);
+        // Its own files are its to download, whatever "originals open" says for the others.
+        globex.Value.Assets.Where(a => a.SourceTenantId == "globex").ShouldAllBe(a => a.CanDownload);
 
         var noLink = await AsAsync("globex", "acme");            // globex has no agreement: not even its own files
         noLink.IsSuccess.ShouldBeFalse();
